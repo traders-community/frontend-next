@@ -7,6 +7,8 @@ import {
   RiPencilLine,
   RiDeleteBinLine,
   RiAddLine,
+  RiCheckLine,
+  RiLoader4Line,
 } from "@remixicon/react";
 import { blogService } from "@/services/blog.service";
 import { categoryService } from "@/services/category.service";
@@ -15,7 +17,7 @@ import { Blog, Category } from "@/types";
 import { AdminDataTable, ColumnDef } from "@/components/admin/admin-data-table";
 import { AdminModal } from "@/components/admin/admin-modal";
 import { ConfirmationModal } from "@/components/admin/confirmation-modal";
-import { AddBlogForm } from "@/components/admin/add-blog-form";
+import { AddBlogForm, AutoSaveStatus } from "@/components/admin/add-blog-form";
 import { PhotoProvider, PhotoView } from "react-photo-view";
 import "react-photo-view/dist/react-photo-view.css";
 import { cn } from "@/lib/utils";
@@ -43,6 +45,27 @@ export default function AdminListBlogPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingBlog, setEditingBlog] = useState<Blog | null>(null);
   const [isFormDirty, setIsFormDirty] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
+
+  const renderAutoSaveBadge = () => {
+    if (autoSaveStatus === "saving") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-muted text-muted-foreground">
+          <RiLoader4Line className="h-3.5 w-3.5 animate-spin text-primary" />
+          <span className="hidden sm:inline">Saving draft...</span>
+        </span>
+      );
+    }
+    if (autoSaveStatus === "saved") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+          <RiCheckLine className="h-3.5 w-3.5" />
+          <span>Auto saved</span>
+        </span>
+      );
+    }
+    return null;
+  };
 
   // Delete Confirmation State
   const [deletingBlog, setDeletingBlog] = useState<Blog | null>(null);
@@ -480,30 +503,43 @@ export default function AdminListBlogPage() {
       {/* Add Blog Modal */}
       <AdminModal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onClose={() => {
+          setIsAddModalOpen(false);
+          setAutoSaveStatus("idle");
+        }}
         title="Add New Post"
         subtitle="Write a new article or open in a full page for extensive editing"
         externalHref="/admin/addBlog"
         externalTitle="Open in full page editor"
+        headerBadge={renderAutoSaveBadge()}
         size="3xl"
         isDirty={isFormDirty}
       >
         <AddBlogForm
           onSuccess={() => {
             setIsAddModalOpen(false);
+            setAutoSaveStatus("idle");
             fetchBlogs();
           }}
-          onCancel={() => setIsAddModalOpen(false)}
+          onCancel={() => {
+            setIsAddModalOpen(false);
+            setAutoSaveStatus("idle");
+          }}
           onDirtyChange={setIsFormDirty}
+          onAutoSaveStatusChange={setAutoSaveStatus}
         />
       </AdminModal>
 
       {/* Edit Blog Modal */}
       <AdminModal
         isOpen={Boolean(editingBlog)}
-        onClose={() => setEditingBlog(null)}
+        onClose={() => {
+          setEditingBlog(null);
+          setAutoSaveStatus("idle");
+        }}
         title="Edit Post"
         subtitle={`Updating: ${editingBlog?.title || "Blog post"}`}
+        headerBadge={renderAutoSaveBadge()}
         size="3xl"
         isDirty={isFormDirty}
       >
@@ -513,10 +549,15 @@ export default function AdminListBlogPage() {
             isEdit={true}
             onSuccess={() => {
               setEditingBlog(null);
+              setAutoSaveStatus("idle");
               fetchBlogs();
             }}
-            onCancel={() => setEditingBlog(null)}
+            onCancel={() => {
+              setEditingBlog(null);
+              setAutoSaveStatus("idle");
+            }}
             onDirtyChange={setIsFormDirty}
+            onAutoSaveStatusChange={setAutoSaveStatus}
           />
         )}
       </AdminModal>

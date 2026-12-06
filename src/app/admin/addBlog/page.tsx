@@ -2,8 +2,8 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { RiArrowLeftLine } from "@remixicon/react";
-import { AddBlogForm } from "@/components/admin/add-blog-form";
+import { RiArrowLeftLine, RiCheckLine, RiLoader4Line } from "@remixicon/react";
+import { AddBlogForm, AutoSaveStatus } from "@/components/admin/add-blog-form";
 import { ConfirmationModal } from "@/components/admin/confirmation-modal";
 import { FadeIn } from "@/components/motion";
 
@@ -11,6 +11,7 @@ export default function AdminAddBlogPage() {
   const router = useRouter();
   const [isDirty, setIsDirty] = useState(false);
   const [showConfirmLeave, setShowConfirmLeave] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
 
   const handleBack = () => {
     if (isDirty) {
@@ -41,6 +42,19 @@ export default function AdminAddBlogPage() {
             Full page editor with cover thumbnail, categories, attachments, and rich article content.
           </p>
         </div>
+
+        {autoSaveStatus === "saving" && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-muted text-muted-foreground self-start sm:self-center">
+            <RiLoader4Line className="h-3.5 w-3.5 animate-spin text-primary" />
+            <span>Saving draft...</span>
+          </span>
+        )}
+        {autoSaveStatus === "saved" && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 self-start sm:self-center">
+            <RiCheckLine className="h-3.5 w-3.5" />
+            <span>Auto saved</span>
+          </span>
+        )}
       </div>
 
       {/* Main Form Card Container */}
@@ -51,6 +65,7 @@ export default function AdminAddBlogPage() {
           }}
           onCancel={handleBack}
           onDirtyChange={setIsDirty}
+          onAutoSaveStatusChange={setAutoSaveStatus}
         />
       </div>
 

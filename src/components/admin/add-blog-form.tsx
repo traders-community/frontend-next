@@ -10,7 +10,6 @@ import {
   RiCloseLine,
   RiLoader4Line,
   RiEyeLine,
-  RiHistoryLine,
 } from "@remixicon/react";
 import { PhotoProvider, PhotoView } from "react-photo-view";
 import "react-photo-view/dist/react-photo-view.css";
@@ -21,25 +20,18 @@ import { QuillEditor } from "@/components/admin/quill-editor";
 import { AdminSelect } from "@/components/admin/admin-select";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 
+export type AutoSaveStatus = "idle" | "saving" | "saved";
+
 export interface AddBlogFormProps {
   initialData?: Partial<Blog>;
   isEdit?: boolean;
   onSuccess?: (blog?: Blog) => void;
   onCancel?: () => void;
   onDirtyChange?: (isDirty: boolean) => void;
+  onAutoSaveStatusChange?: (status: AutoSaveStatus) => void;
 }
 
 type SlugStatus = "idle" | "checking" | "available" | "taken" | "error";
-
-interface BlogLocalDraft {
-  title: string;
-  slug: string;
-  subTitle: string;
-  category: string;
-  description: string;
-  isPublished: boolean;
-  savedAt: number;
-}
 
 export function AddBlogForm({
   initialData,
@@ -47,6 +39,7 @@ export function AddBlogForm({
   onSuccess,
   onCancel,
   onDirtyChange,
+  onAutoSaveStatusChange,
 }: AddBlogFormProps) {
   const [title, setTitle] = useState(initialData?.title || "");
   const [slug, setSlug] = useState(initialData?.slug || "");
@@ -70,17 +63,15 @@ export function AddBlogForm({
   // Statuses
   const [isSaving, setIsSaving] = useState(false);
   const [loadingCategories, setLoadingCategories] = useState(true);
-  const [pendingDraft, setPendingDraft] = useState<BlogLocalDraft | null>(null);
-  const [lastAutoSavedAt, setLastAutoSavedAt] = useState<number | null>(null);
+  const [draftBlogId, setDraftBlogId] = useState<string | null>(initialData?._id || null);
+  const [isAutoSaving, setIsAutoSaving] = useState(false);
+  const [lastAutoSavedAt, setLastAutoSavedAt] = useState<string | number | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const slugDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const draftStorageKey =
-    isEdit && initialData?._id
-      ? `tc_blog_draft_edit_${initialData._id}`
-      : "tc_blog_draft_new";
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Sync state if initialData changes
   useEffect(() => {
@@ -98,6 +89,8 @@ export function AddBlogForm({
       setRemovePdf(false);
       setImageFile(null);
       setPdfFile(null);
+      setDraftBlogId(initialData._id || null);
+      setLastAutoSavedAt(null);
     }
   }, [initialData]);
 
@@ -194,105 +187,79 @@ export function AddBlogForm({
     onDirtyChange,
   ]);
 
-  // Check for existing localStorage draft on mount / draftStorageKey change
+  // 5-second idle DB auto-save for unpublished drafts
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(draftStorageKey);
-      if (!raw) {
-        setPendingDraft(null);
-        return;
-      }
-      const parsed = JSON.parse(raw) as BlogLocalDraft;
-      const hasDraftContent = Boolean(
-        parsed.title?.trim() || parsed.subTitle?.trim() || parsed.description?.trim()
-      );
-      if (!hasDraftContent) {
-        localStorage.removeItem(draftStorageKey);
-        setPendingDraft(null);
-        return;
-      }
-      const differsFromInitial = initialData
-        ? parsed.title !== (initialData.title || "") ||
-          parsed.subTitle !== (initialData.subTitle || "") ||
-          parsed.description !== (initialData.description || "") ||
-          parsed.slug !== (initialData.slug || "") ||
-          parsed.category !== (initialData.category || "") ||
-          parsed.isPublished !== (initialData.isPublished ?? false)
-        : true;
+    if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
 
-      setPendingDraft(differsFromInitial ? parsed : null);
-    } catch {
-      setPendingDraft(null);
-    }
-  }, [draftStorageKey, initialData]);
+    // Never auto-save over published posts or while a manual submit is in progress
+    if (isPublished || isSaving) return;
 
-  // Debounced auto-save to localStorage
-  useEffect(() => {
     const initialTitle = initialData?.title || "";
-    const initialSlug = initialData?.slug || "";
     const initialSubTitle = initialData?.subTitle || "";
     const initialCategory = initialData?.category || "";
     const initialDesc = initialData?.description || "";
-    const initialPublished = initialData?.isPublished ?? false;
 
     const hasTextChanges = initialData
       ? title !== initialTitle ||
-        slug !== initialSlug ||
         subTitle !== initialSubTitle ||
         (Boolean(category) && category !== initialCategory) ||
-        description !== initialDesc ||
-        isPublished !== initialPublished
+        description !== initialDesc
       : Boolean(title.trim() || subTitle.trim() || description.trim());
 
     if (!hasTextChanges) return;
 
-    const timer = setTimeout(() => {
+    autosaveTimerRef.current = setTimeout(async () => {
       try {
-        const now = Date.now();
-        const payload: BlogLocalDraft = {
+        setIsAutoSaving(true);
+        onAutoSaveStatusChange?.("saving");
+        if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
+
+        const res = await blogService.autosaveDraft({
+          id: draftBlogId || undefined,
           title,
-          slug,
           subTitle,
-          category,
           description,
-          isPublished,
-          savedAt: now,
-        };
-        localStorage.setItem(draftStorageKey, JSON.stringify(payload));
-        setLastAutoSavedAt(now);
+          category,
+        });
+        if (res.data?.success && res.data.blogId) {
+          setDraftBlogId(res.data.blogId);
+          setLastAutoSavedAt(res.data.savedAt || Date.now());
+          if (!slug && res.data.slug) setSlug(res.data.slug);
+          onAutoSaveStatusChange?.("saved");
+          savedBadgeTimerRef.current = setTimeout(() => {
+            onAutoSaveStatusChange?.("idle");
+          }, 5000);
+        } else {
+          onAutoSaveStatusChange?.("idle");
+        }
       } catch {
-        // Ignore quota / storage errors
+        onAutoSaveStatusChange?.("idle");
+      } finally {
+        setIsAutoSaving(false);
       }
-    }, 800);
+    }, 5000);
 
-    return () => clearTimeout(timer);
-  }, [draftStorageKey, title, slug, subTitle, category, description, isPublished, initialData]);
+    return () => {
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    };
+  }, [
+    draftBlogId,
+    title,
+    subTitle,
+    category,
+    description,
+    isPublished,
+    isSaving,
+    initialData,
+    slug,
+    onAutoSaveStatusChange,
+  ]);
 
-  const clearLocalDraft = useCallback(() => {
-    try {
-      localStorage.removeItem(draftStorageKey);
-    } catch {
-      // Ignore storage errors
-    }
-    setPendingDraft(null);
-    setLastAutoSavedAt(null);
-  }, [draftStorageKey]);
-
-  const handleRestoreDraft = () => {
-    if (!pendingDraft) return;
-    setTitle(pendingDraft.title || "");
-    if (isEdit && pendingDraft.slug) {
-      setSlug(pendingDraft.slug);
-      checkSlug(pendingDraft.slug);
-    }
-    setSubTitle(pendingDraft.subTitle || "");
-    if (pendingDraft.category) setCategory(pendingDraft.category);
-    setDescription(pendingDraft.description || "");
-    setIsPublished(Boolean(pendingDraft.isPublished));
-    setLastAutoSavedAt(pendingDraft.savedAt);
-    setPendingDraft(null);
-    toast.success("Saved draft restored");
-  };
+  useEffect(() => {
+    return () => {
+      if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
+    };
+  }, []);
 
   // Fetch Public Categories
   useEffect(() => {
@@ -384,10 +351,14 @@ export function AddBlogForm({
       return;
     }
 
-    if (!isEdit && !imageFile && !imagePreview) {
+    const targetBlogId = isEdit ? initialData?._id : draftBlogId;
+
+    if (!imageFile && !imagePreview && (isPublished || !targetBlogId)) {
       toast.error("A thumbnail cover image is required");
       return;
     }
+
+    if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
 
     try {
       setIsSaving(true);
@@ -408,11 +379,10 @@ export function AddBlogForm({
       if (imageFile) formData.append("image", imageFile);
       if (pdfFile) formData.append("pdf", pdfFile);
 
-      if (isEdit && initialData?._id) {
-        const res = await blogService.updateBlog(initialData._id, formData);
+      if (targetBlogId) {
+        const res = await blogService.updateBlog(targetBlogId, formData);
         if (res.data?.success) {
-          clearLocalDraft();
-          toast.success(res.data.message || "Blog updated successfully");
+          toast.success(res.data.message || (isEdit ? "Blog updated successfully" : "Blog saved successfully"));
           onDirtyChange?.(false);
           onSuccess?.(res.data.blog);
         } else {
@@ -421,7 +391,6 @@ export function AddBlogForm({
       } else {
         const res = await blogService.addBlog(formData);
         if (res.data?.success) {
-          clearLocalDraft();
           toast.success(res.data.message || "Blog created successfully");
           onDirtyChange?.(false);
           onSuccess?.(res.data.blog);
@@ -439,42 +408,6 @@ export function AddBlogForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Restore Auto-Saved Draft Banner */}
-      {pendingDraft && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-primary/30 bg-primary/10 text-xs">
-          <div className="flex items-start sm:items-center gap-2.5 text-foreground">
-            <RiHistoryLine className="h-4 w-4 text-primary shrink-0 mt-0.5 sm:mt-0" />
-            <div>
-              <span className="font-semibold">Unsaved local draft found</span>{" "}
-              <span className="text-muted-foreground">
-                (saved{" "}
-                {new Date(pendingDraft.savedAt).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-                )
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleRestoreDraft}
-              className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
-            >
-              Restore Draft
-            </button>
-            <button
-              type="button"
-              onClick={clearLocalDraft}
-              className="px-3 py-1.5 rounded-lg border border-border/80 bg-card text-muted-foreground hover:text-foreground font-medium transition-colors cursor-pointer"
-            >
-              Discard
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* 1. Title, Slug & Subtitle */}
       <div className="space-y-4">
         <div>
@@ -737,16 +670,23 @@ export function AddBlogForm({
 
       {/* 5. Footer Buttons */}
       <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border/60">
-        <div>
-          {lastAutoSavedAt && (
-            <span className="text-[11px] text-muted-foreground">
-              Auto-saved locally at{" "}
+        <div className="text-[11px] text-muted-foreground">
+          {isAutoSaving ? (
+            <span className="inline-flex items-center gap-1.5 text-primary font-medium">
+              <RiLoader4Line className="h-3.5 w-3.5 animate-spin" />
+              Saving draft to database...
+            </span>
+          ) : isPublished ? (
+            <span>Auto-save paused while status is Published</span>
+          ) : lastAutoSavedAt ? (
+            <span>
+              Draft saved to database at{" "}
               {new Date(lastAutoSavedAt).toLocaleTimeString([], {
                 hour: "2-digit",
                 minute: "2-digit",
               })}
             </span>
-          )}
+          ) : null}
         </div>
 
         <div className="flex items-center justify-end gap-3">

@@ -15,6 +15,7 @@ export interface AdminModalProps {
   subtitle?: string;
   externalHref?: string;
   externalTitle?: string;
+  headerBadge?: React.ReactNode;
   size?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
   children: React.ReactNode;
   isDirty?: boolean;
@@ -29,6 +30,7 @@ export function AdminModal({
   subtitle,
   externalHref,
   externalTitle = "Open in separate page",
+  headerBadge,
   size = "2xl",
   children,
   isDirty = false,
@@ -141,7 +143,8 @@ export function AdminModal({
             </div>
 
             {/* Header Right Action Icons */}
-            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {headerBadge}
               {/* External Full Page Link Button */}
               {externalHref && (
                 <Link

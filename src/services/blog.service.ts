@@ -197,6 +197,26 @@ export const blogService = {
   },
 
   /**
+   * Auto-saves a draft blog post to the database (creates or updates an unpublished draft).
+   */
+  async autosaveDraft(payload: {
+    id?: string;
+    title?: string;
+    subTitle?: string;
+    description?: string;
+    category?: string;
+  }) {
+    return api.post<{
+      success: boolean;
+      blogId?: string;
+      slug?: string;
+      savedAt?: string;
+      skipped?: boolean;
+      message?: string;
+    }>("/blog/autosave", payload);
+  },
+
+  /**
    * Increments the view count for a published blog post.
    */
   async incrementView(blogIdOrSlug: string) {
