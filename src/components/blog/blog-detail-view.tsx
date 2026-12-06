@@ -8,6 +8,7 @@ import { AuthorBio } from "@/components/blog/author-bio";
 import { SocialShare } from "@/components/blog/social-share";
 import { BlogComments } from "@/components/blog/blog-comments";
 import { AdminPreviewBanner } from "@/components/blog/admin-preview-banner";
+import { BlogViewCounter } from "@/components/blog/blog-view-counter";
 import { FadeIn } from "@/components/motion";
 
 interface BlogDetailViewProps {
@@ -57,6 +58,16 @@ export function BlogDetailView({
               </>
             )}
             <span>{readingTime} min read</span>
+            {!isDraftPreview && (
+              <>
+                <span className="text-muted-foreground/60">•</span>
+                <BlogViewCounter
+                  blogId={blog._id}
+                  initialViews={blog.views ?? 0}
+                  isDraftPreview={isDraftPreview}
+                />
+              </>
+            )}
           </div>
 
           {/* Title */}

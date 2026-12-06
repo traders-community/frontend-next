@@ -10,6 +10,7 @@ import {
   RiCloseLine,
   RiLoader4Line,
   RiEyeLine,
+  RiHistoryLine,
 } from "@remixicon/react";
 import { PhotoProvider, PhotoView } from "react-photo-view";
 import "react-photo-view/dist/react-photo-view.css";
@@ -29,6 +30,16 @@ export interface AddBlogFormProps {
 }
 
 type SlugStatus = "idle" | "checking" | "available" | "taken" | "error";
+
+interface BlogLocalDraft {
+  title: string;
+  slug: string;
+  subTitle: string;
+  category: string;
+  description: string;
+  isPublished: boolean;
+  savedAt: number;
+}
 
 export function AddBlogForm({
   initialData,
@@ -59,10 +70,17 @@ export function AddBlogForm({
   // Statuses
   const [isSaving, setIsSaving] = useState(false);
   const [loadingCategories, setLoadingCategories] = useState(true);
+  const [pendingDraft, setPendingDraft] = useState<BlogLocalDraft | null>(null);
+  const [lastAutoSavedAt, setLastAutoSavedAt] = useState<number | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const slugDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const draftStorageKey =
+    isEdit && initialData?._id
+      ? `tc_blog_draft_edit_${initialData._id}`
+      : "tc_blog_draft_new";
 
   // Sync state if initialData changes
   useEffect(() => {
@@ -175,6 +193,106 @@ export function AddBlogForm({
     initialData,
     onDirtyChange,
   ]);
+
+  // Check for existing localStorage draft on mount / draftStorageKey change
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (!raw) {
+        setPendingDraft(null);
+        return;
+      }
+      const parsed = JSON.parse(raw) as BlogLocalDraft;
+      const hasDraftContent = Boolean(
+        parsed.title?.trim() || parsed.subTitle?.trim() || parsed.description?.trim()
+      );
+      if (!hasDraftContent) {
+        localStorage.removeItem(draftStorageKey);
+        setPendingDraft(null);
+        return;
+      }
+      const differsFromInitial = initialData
+        ? parsed.title !== (initialData.title || "") ||
+          parsed.subTitle !== (initialData.subTitle || "") ||
+          parsed.description !== (initialData.description || "") ||
+          parsed.slug !== (initialData.slug || "") ||
+          parsed.category !== (initialData.category || "") ||
+          parsed.isPublished !== (initialData.isPublished ?? false)
+        : true;
+
+      setPendingDraft(differsFromInitial ? parsed : null);
+    } catch {
+      setPendingDraft(null);
+    }
+  }, [draftStorageKey, initialData]);
+
+  // Debounced auto-save to localStorage
+  useEffect(() => {
+    const initialTitle = initialData?.title || "";
+    const initialSlug = initialData?.slug || "";
+    const initialSubTitle = initialData?.subTitle || "";
+    const initialCategory = initialData?.category || "";
+    const initialDesc = initialData?.description || "";
+    const initialPublished = initialData?.isPublished ?? false;
+
+    const hasTextChanges = initialData
+      ? title !== initialTitle ||
+        slug !== initialSlug ||
+        subTitle !== initialSubTitle ||
+        (Boolean(category) && category !== initialCategory) ||
+        description !== initialDesc ||
+        isPublished !== initialPublished
+      : Boolean(title.trim() || subTitle.trim() || description.trim());
+
+    if (!hasTextChanges) return;
+
+    const timer = setTimeout(() => {
+      try {
+        const now = Date.now();
+        const payload: BlogLocalDraft = {
+          title,
+          slug,
+          subTitle,
+          category,
+          description,
+          isPublished,
+          savedAt: now,
+        };
+        localStorage.setItem(draftStorageKey, JSON.stringify(payload));
+        setLastAutoSavedAt(now);
+      } catch {
+        // Ignore quota / storage errors
+      }
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [draftStorageKey, title, slug, subTitle, category, description, isPublished, initialData]);
+
+  const clearLocalDraft = useCallback(() => {
+    try {
+      localStorage.removeItem(draftStorageKey);
+    } catch {
+      // Ignore storage errors
+    }
+    setPendingDraft(null);
+    setLastAutoSavedAt(null);
+  }, [draftStorageKey]);
+
+  const handleRestoreDraft = () => {
+    if (!pendingDraft) return;
+    setTitle(pendingDraft.title || "");
+    if (isEdit && pendingDraft.slug) {
+      setSlug(pendingDraft.slug);
+      checkSlug(pendingDraft.slug);
+    }
+    setSubTitle(pendingDraft.subTitle || "");
+    if (pendingDraft.category) setCategory(pendingDraft.category);
+    setDescription(pendingDraft.description || "");
+    setIsPublished(Boolean(pendingDraft.isPublished));
+    setLastAutoSavedAt(pendingDraft.savedAt);
+    setPendingDraft(null);
+    toast.success("Saved draft restored");
+  };
 
   // Fetch Public Categories
   useEffect(() => {
@@ -293,6 +411,7 @@ export function AddBlogForm({
       if (isEdit && initialData?._id) {
         const res = await blogService.updateBlog(initialData._id, formData);
         if (res.data?.success) {
+          clearLocalDraft();
           toast.success(res.data.message || "Blog updated successfully");
           onDirtyChange?.(false);
           onSuccess?.(res.data.blog);
@@ -302,6 +421,7 @@ export function AddBlogForm({
       } else {
         const res = await blogService.addBlog(formData);
         if (res.data?.success) {
+          clearLocalDraft();
           toast.success(res.data.message || "Blog created successfully");
           onDirtyChange?.(false);
           onSuccess?.(res.data.blog);
@@ -319,6 +439,42 @@ export function AddBlogForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Restore Auto-Saved Draft Banner */}
+      {pendingDraft && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-primary/30 bg-primary/10 text-xs">
+          <div className="flex items-start sm:items-center gap-2.5 text-foreground">
+            <RiHistoryLine className="h-4 w-4 text-primary shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <span className="font-semibold">Unsaved local draft found</span>{" "}
+              <span className="text-muted-foreground">
+                (saved{" "}
+                {new Date(pendingDraft.savedAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                )
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleRestoreDraft}
+              className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+            >
+              Restore Draft
+            </button>
+            <button
+              type="button"
+              onClick={clearLocalDraft}
+              className="px-3 py-1.5 rounded-lg border border-border/80 bg-card text-muted-foreground hover:text-foreground font-medium transition-colors cursor-pointer"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. Title, Slug & Subtitle */}
       <div className="space-y-4">
         <div>
@@ -580,27 +736,41 @@ export function AddBlogForm({
       </div>
 
       {/* 5. Footer Buttons */}
-      <div className="flex items-center justify-end gap-3 pt-4 border-t border-border/60">
-        {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isSaving}
-            className="px-5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border border-border/80 text-foreground hover:bg-surface transition-colors cursor-pointer disabled:opacity-50"
-          >
-            Cancel
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={isSaving || (isEdit && (slugStatus === "taken" || slugStatus === "error"))}
-          className="inline-flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-semibold rounded-xl bg-black text-white dark:bg-white dark:text-black hover:opacity-90 transition-opacity shadow-xs cursor-pointer disabled:opacity-50"
-        >
-          {isSaving && (
-            <div className="h-4 w-4 border-2 border-white dark:border-black border-t-transparent rounded-full animate-spin" />
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border/60">
+        <div>
+          {lastAutoSavedAt && (
+            <span className="text-[11px] text-muted-foreground">
+              Auto-saved locally at{" "}
+              {new Date(lastAutoSavedAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
           )}
-          <span>{isEdit ? "Update Post" : isPublished ? "Publish Post" : "Save as Draft"}</span>
-        </button>
+        </div>
+
+        <div className="flex items-center justify-end gap-3">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={isSaving}
+              className="px-5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border border-border/80 text-foreground hover:bg-surface transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Cancel
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={isSaving || (isEdit && (slugStatus === "taken" || slugStatus === "error"))}
+            className="inline-flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-semibold rounded-xl bg-black text-white dark:bg-white dark:text-black hover:opacity-90 transition-opacity shadow-xs cursor-pointer disabled:opacity-50"
+          >
+            {isSaving && (
+              <div className="h-4 w-4 border-2 border-white dark:border-black border-t-transparent rounded-full animate-spin" />
+            )}
+            <span>{isEdit ? "Update Post" : isPublished ? "Publish Post" : "Save as Draft"}</span>
+          </button>
+        </div>
       </div>
     </form>
   );

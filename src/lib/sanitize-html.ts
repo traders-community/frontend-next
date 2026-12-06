@@ -261,8 +261,14 @@ export const sanitizeHtml = (raw = ""): string => {
     });
 
     if (node.tagName === "A") {
-      node.setAttribute("target", "_blank");
-      node.setAttribute("rel", "noopener noreferrer");
+      const href = (node.getAttribute("href") || "").trim();
+      if (href.startsWith("#")) {
+        node.removeAttribute("target");
+        node.removeAttribute("rel");
+      } else {
+        node.setAttribute("target", "_blank");
+        node.setAttribute("rel", "noopener noreferrer");
+      }
     }
   });
 

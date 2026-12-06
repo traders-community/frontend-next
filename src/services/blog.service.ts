@@ -195,6 +195,15 @@ export const blogService = {
       { id }
     );
   },
+
+  /**
+   * Increments the view count for a published blog post.
+   */
+  async incrementView(blogIdOrSlug: string) {
+    return api.post<{ success: boolean; views?: number }>(
+      `/blog/${encodeURIComponent(blogIdOrSlug)}/view`
+    );
+  },
 };
 
 export default blogService;

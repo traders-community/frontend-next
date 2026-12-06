@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { RiEraserLine } from "@remixicon/react";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import { ArticleRenderer } from "@/components/blog/article-renderer";
+import { ConfirmationModal } from "@/components/admin/confirmation-modal";
 import { cn } from "@/lib/utils";
 import "@/styles/quill.snow.css";
 
@@ -121,6 +123,7 @@ export function QuillEditor({
   const [loadError, setLoadError] = useState<string | null>(null);
   // Warning dialog shown when switching to Visual Editor with rich HTML
   const [showRichHtmlWarning, setShowRichHtmlWarning] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const pendingTabRef = useRef<"editor" | "html" | "preview" | null>(null);
   // Drives the inline warning, so it must be state (refs cannot be read during render)
   const [userAllowedRichLoss, setUserAllowedRichLoss] = useState(false);
@@ -292,6 +295,17 @@ export function QuillEditor({
     onChange(nextHtml);
   };
 
+  const handleClearContent = () => {
+    const quill = quillInstanceRef.current;
+    if (quill) {
+      quill.setText("", "api");
+    }
+    hasInitializedRef.current = false;
+    setUserAllowedRichLoss(false);
+    onChange("");
+    setShowClearConfirm(false);
+  };
+
   return (
     <div className={cn("space-y-2", className)}>
       {/* Rich HTML Warning Dialog */}
@@ -332,8 +346,8 @@ export function QuillEditor({
           </div>
         </div>
       )}
-      {/* Tab Switcher */}
-      <div className="flex items-center justify-between">
+      {/* Tab Switcher & Clear All */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 p-1 rounded-xl bg-neutral-100 dark:bg-admin-field border border-border/80 dark:border-admin-field-border shadow-2xs">
           {(["editor", "html", "preview"] as const).map((tab) => (
             <button
@@ -352,10 +366,22 @@ export function QuillEditor({
           ))}
         </div>
 
-        <div className="text-[11px] text-muted-foreground font-medium hidden sm:block">
-          {activeTab === "editor" && "Rich Text Editor"}
-          {activeTab === "html" && "Raw HTML code"}
-          {activeTab === "preview" && "Rendered Output"}
+        <div className="flex items-center gap-3">
+          <div className="text-[11px] text-muted-foreground font-medium hidden sm:block">
+            {activeTab === "editor" && "Rich Text Editor"}
+            {activeTab === "html" && "Raw HTML code"}
+            {activeTab === "preview" && "Rendered Output"}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowClearConfirm(true)}
+            disabled={!value.trim()}
+            title="Clear article content"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-red-500/30 text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <RiEraserLine className="h-3.5 w-3.5" />
+            <span>Clear All</span>
+          </button>
         </div>
       </div>
 
@@ -435,6 +461,17 @@ export function QuillEditor({
           )}
         </div>
       )}
+      {/* Clear Content Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showClearConfirm}
+        title="Clear article content?"
+        description="This will remove all text and HTML from the content editor. Other fields (title, category, image, PDF) will not be affected."
+        confirmText="Clear Content"
+        cancelText="Cancel"
+        confirmVariant="danger"
+        onConfirm={handleClearContent}
+        onCancel={() => setShowClearConfirm(false)}
+      />
     </div>
   );
 }

@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useMemo } from "react";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +41,20 @@ function normalizeSpacing(html = ""): string {
 }
 
 /**
+ * Removes target="_blank" and rel attributes from same-page hash anchor links
+ * (e.g. table-of-contents / index links) so they scroll in-place instead of opening a new tab.
+ */
+function normalizeHashLinks(html = ""): string {
+  if (!html || !/<a\b/i.test(html)) return html;
+  return html.replace(/<a\b([^>]*\bhref\s*=\s*(["'])#[^"']*\2[^>]*)>/gi, (match, attrs: string) => {
+    const cleaned = attrs
+      .replace(/\s+target\s*=\s*(["'])[^"']*\1/gi, "")
+      .replace(/\s+rel\s*=\s*(["'])[^"']*\1/gi, "");
+    return `<a${cleaned}>`;
+  });
+}
+
+/**
  * Shared ArticleRenderer Component
  * Single source of truth for article HTML rendering across both the
  * public published blog page (/blog/[slug]) and the admin Live Preview.
@@ -47,11 +63,38 @@ export function ArticleRenderer({ html, className }: ArticleRendererProps) {
   const processedHtml = useMemo(() => {
     if (!html) return "";
     const cleanHtml = normalizeSpacing(html);
-    return wrapTables(cleanHtml);
+    return normalizeHashLinks(wrapTables(cleanHtml));
   }, [html]);
+
+  const handleArticleClick = (e: React.MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement | null;
+    const anchor = target?.closest("a");
+    if (!anchor) return;
+
+    const href = anchor.getAttribute("href")?.trim();
+    if (!href || !href.startsWith("#") || href.length <= 1) return;
+
+    const rawId = href.slice(1);
+    let el = document.getElementById(rawId);
+    if (!el) {
+      try {
+        el = document.getElementById(decodeURIComponent(rawId));
+      } catch {
+        // Ignore malformed URI components
+      }
+    }
+    if (!el) return;
+
+    e.preventDefault();
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", href);
+    }
+  };
 
   return (
     <article
+      onClick={handleArticleClick}
       className={cn("rich-text w-full", className)}
       dangerouslySetInnerHTML={{ __html: processedHtml }}
     />

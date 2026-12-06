@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "motion/react";
-import { RiTimeLine, RiCalendarLine, RiFilePdf2Line } from "@remixicon/react";
+import { RiTimeLine, RiCalendarLine, RiFilePdf2Line, RiArrowRightUpLine } from "@remixicon/react";
 import { Blog } from "@/types";
 import { formatDate, getPlainExcerpt, calculateReadingTime } from "@/lib/utils";
 import { EASE } from "@/lib/motion";
@@ -52,40 +52,25 @@ export function BlogCard({ blog, priority = false }: BlogCardProps) {
               <span>{blog.category || "Trading Insight"}</span>
             </div>
           )}
-
-          {/* Category Badge overlay on image */}
-          <div className="absolute top-3 left-3 z-10">
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-background/90 backdrop-blur-md border border-primary/40 text-primary shadow-sm">
-              {blog.category}
-            </span>
-          </div>
-
-          {/* PDF Attachment Badge overlay on image */}
-          {hasPdf && (
-            <div className="absolute top-3 right-3 z-10" title="Includes PDF Attachment">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-background/90 backdrop-blur-md border border-rose-500/35 text-rose-500 dark:text-rose-400 shadow-sm transition-transform duration-300 group-hover:scale-105">
-                <RiFilePdf2Line className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
-                <span>PDF</span>
-              </span>
-            </div>
-          )}
         </div>
 
-        {/* Card Body: Meta, Title, and Description */}
+        {/* Card Body: Category, PDF, Title, Excerpt, and Footer Meta */}
         <div className="p-5 sm:p-6 flex-1 flex flex-col">
-          {/* Meta Information (Date & Reading Time) */}
-          <div className="flex items-center gap-2.5 text-xs text-muted-foreground mb-2.5">
-            {formattedDate && (
-              <span className="flex items-center gap-1">
-                <RiCalendarLine className="w-3.5 h-3.5 text-primary/70" />
-                {formattedDate}
+          {/* Category (left) & Optional PDF Text (right) */}
+          <div className="flex items-center justify-between gap-3 mb-2.5">
+            <span className="text-xs font-semibold text-primary min-w-0 truncate">
+              {blog.category}
+            </span>
+
+            {hasPdf && (
+              <span
+                title="Includes PDF Attachment"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-500 dark:text-rose-400 shrink-0"
+              >
+                <RiFilePdf2Line className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Pdf</span>
               </span>
             )}
-            <span className="text-border">•</span>
-            <span className="flex items-center gap-1">
-              <RiTimeLine className="w-3.5 h-3.5 text-primary/70" />
-              {readingTime} min read
-            </span>
           </div>
 
           {/* Article Title */}
@@ -94,9 +79,31 @@ export function BlogCard({ blog, priority = false }: BlogCardProps) {
           </h2>
 
           {/* Description */}
-          <p className="mt-2.5 text-xs sm:text-sm text-muted-foreground leading-relaxed line-clamp-3">
+          <p className="mt-2 mb-4 text-xs sm:text-sm text-muted-foreground leading-relaxed line-clamp-2">
             {excerpt}
           </p>
+
+          {/* Footer Meta: Date, Reading Time & Read Indicator */}
+          <div className="mt-auto pt-3.5 border-t border-border/50 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 min-w-0">
+              {formattedDate && (
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <RiCalendarLine className="w-3.5 h-3.5 text-primary/70 shrink-0" />
+                  <span>{formattedDate}</span>
+                </span>
+              )}
+              <span className="text-border">•</span>
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <RiTimeLine className="w-3.5 h-3.5 text-primary/70 shrink-0" />
+                <span>{readingTime} min</span>
+              </span>
+            </div>
+
+            <span className="inline-flex items-center gap-0.5 font-semibold text-primary opacity-80 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0">
+              <span>Read</span>
+              <RiArrowRightUpLine className="w-3.5 h-3.5" />
+            </span>
+          </div>
         </div>
       </Link>
     </motion.article>
