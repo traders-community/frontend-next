@@ -18,6 +18,10 @@ import { blogService } from "@/services/blog.service";
 import { Blog, Category } from "@/types";
 import { QuillEditor } from "@/components/admin/quill-editor";
 import { AdminSelect } from "@/components/admin/admin-select";
+import {
+  CarouselImageManager,
+  CarouselImageItem,
+} from "@/components/admin/carousel-image-manager";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 
 export type AutoSaveStatus = "idle" | "saving" | "saved";
@@ -54,6 +58,20 @@ export function AddBlogForm({
   // Files & Attachments
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>(initialData?.image || "");
+  const [useCarousel, setUseCarousel] = useState<boolean>(Boolean(initialData?.useCarousel));
+  const [carouselItems, setCarouselItems] = useState<CarouselImageItem[]>(() => {
+    const urls =
+      initialData?.images && initialData.images.length > 0
+        ? initialData.images
+        : initialData?.image
+        ? [initialData.image]
+        : [];
+    return urls.map((url, idx) => ({
+      id: `existing_${idx}_${url.slice(-12)}`,
+      previewUrl: url,
+      existingUrl: url,
+    }));
+  });
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [pdfFileName, setPdfFileName] = useState<string>(
     initialData?.pdf?.name || ""
@@ -85,6 +103,20 @@ export function AddBlogForm({
       setDescription(initialData.description || "");
       setIsPublished(initialData.isPublished ?? false);
       setImagePreview(initialData.image || "");
+      setUseCarousel(Boolean(initialData.useCarousel));
+      const urls =
+        initialData.images && initialData.images.length > 0
+          ? initialData.images
+          : initialData.image
+          ? [initialData.image]
+          : [];
+      setCarouselItems(
+        urls.map((url, idx) => ({
+          id: `existing_${idx}_${url.slice(-12)}`,
+          previewUrl: url,
+          existingUrl: url,
+        }))
+      );
       setPdfFileName(initialData.pdf?.name || "");
       setRemovePdf(false);
       setImageFile(null);
@@ -153,6 +185,16 @@ export function AddBlogForm({
     const initialCategory = initialData?.category || "";
     const initialDesc = initialData?.description || "";
     const initialPublished = initialData?.isPublished ?? false;
+    const initialUseCarousel = Boolean(initialData?.useCarousel);
+    const initialImages = initialData?.images || [];
+
+    const carouselChanged =
+      useCarousel !== initialUseCarousel ||
+      (useCarousel &&
+        (carouselItems.length !== initialImages.length ||
+          carouselItems.some(
+            (item, idx) => Boolean(item.file) || item.existingUrl !== initialImages[idx]
+          )));
 
     const hasChanged = initialData
       ? title !== initialTitle ||
@@ -162,6 +204,7 @@ export function AddBlogForm({
         description !== initialDesc ||
         isPublished !== initialPublished ||
         Boolean(imageFile) ||
+        carouselChanged ||
         Boolean(pdfFile) ||
         removePdf
       : Boolean(
@@ -169,6 +212,8 @@ export function AddBlogForm({
             subTitle.trim() ||
             description.trim() ||
             imageFile ||
+            carouselItems.length > 0 ||
+            useCarousel ||
             pdfFile
         );
 
@@ -181,6 +226,8 @@ export function AddBlogForm({
     description,
     isPublished,
     imageFile,
+    useCarousel,
+    carouselItems,
     pdfFile,
     removePdf,
     initialData,
@@ -239,7 +286,78 @@ export function AddBlogForm({
       }
     }, 5000);
 
-    return () => {
+    const renderPdfAttachment = () => (
+    <div>
+      <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+        PDF Attachment (Optional)
+      </label>
+
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf"
+        onChange={handlePdfChange}
+        className="hidden"
+      />
+
+      {pdfFileName && !removePdf ? (
+        <div className="aspect-video w-full rounded-2xl border border-border/80 dark:border-admin-field-border-strong bg-neutral-50 dark:bg-admin-field p-4 flex flex-col items-center justify-center text-center gap-2">
+          <RiFilePdfLine className="h-10 w-10 text-red-500" />
+          <p className="text-xs font-semibold text-foreground truncate max-w-[200px]">
+            {pdfFileName}
+          </p>
+          <div className="flex items-center gap-2 mt-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (pdfFile) {
+                  window.open(URL.createObjectURL(pdfFile), "_blank", "noopener,noreferrer");
+                } else if (initialData?._id) {
+                  const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api").replace(/\/+$/, "");
+                  window.open(`${base}/blog/${initialData._id}/pdf`, "_blank", "noopener,noreferrer");
+                }
+              }}
+              className="text-xs text-primary font-medium hover:underline cursor-pointer"
+            >
+              Preview
+            </button>
+            <span className="text-muted-foreground">•</span>
+            <button
+              type="button"
+              onClick={() => pdfInputRef.current?.click()}
+              className="text-xs text-foreground font-medium hover:underline cursor-pointer"
+            >
+              Replace
+            </button>
+            <span className="text-muted-foreground">•</span>
+            <button
+              type="button"
+              onClick={() => {
+                setPdfFile(null);
+                setPdfFileName("");
+                setRemovePdf(true);
+              }}
+              className="text-xs text-red-500 font-medium hover:underline cursor-pointer"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => pdfInputRef.current?.click()}
+          className="aspect-video w-full rounded-2xl border-2 border-dashed border-border/80 dark:border-admin-field-border-strong hover:border-primary/60 bg-neutral-50 dark:bg-admin-field hover:bg-neutral-100/80 dark:hover:bg-admin-field-hover transition-all flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground cursor-pointer"
+        >
+          <RiFilePdfLine className="h-8 w-8 text-red-400" />
+          <span className="text-xs font-semibold">Attach PDF Resource</span>
+          <span className="text-[11px] text-muted-foreground">Optional cheat sheet / document</span>
+        </button>
+      )}
+    </div>
+  );
+
+  return () => {
       if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     };
   }, [
@@ -256,7 +374,78 @@ export function AddBlogForm({
   ]);
 
   useEffect(() => {
-    return () => {
+    const renderPdfAttachment = () => (
+    <div>
+      <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+        PDF Attachment (Optional)
+      </label>
+
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf"
+        onChange={handlePdfChange}
+        className="hidden"
+      />
+
+      {pdfFileName && !removePdf ? (
+        <div className="aspect-video w-full rounded-2xl border border-border/80 dark:border-admin-field-border-strong bg-neutral-50 dark:bg-admin-field p-4 flex flex-col items-center justify-center text-center gap-2">
+          <RiFilePdfLine className="h-10 w-10 text-red-500" />
+          <p className="text-xs font-semibold text-foreground truncate max-w-[200px]">
+            {pdfFileName}
+          </p>
+          <div className="flex items-center gap-2 mt-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (pdfFile) {
+                  window.open(URL.createObjectURL(pdfFile), "_blank", "noopener,noreferrer");
+                } else if (initialData?._id) {
+                  const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api").replace(/\/+$/, "");
+                  window.open(`${base}/blog/${initialData._id}/pdf`, "_blank", "noopener,noreferrer");
+                }
+              }}
+              className="text-xs text-primary font-medium hover:underline cursor-pointer"
+            >
+              Preview
+            </button>
+            <span className="text-muted-foreground">•</span>
+            <button
+              type="button"
+              onClick={() => pdfInputRef.current?.click()}
+              className="text-xs text-foreground font-medium hover:underline cursor-pointer"
+            >
+              Replace
+            </button>
+            <span className="text-muted-foreground">•</span>
+            <button
+              type="button"
+              onClick={() => {
+                setPdfFile(null);
+                setPdfFileName("");
+                setRemovePdf(true);
+              }}
+              className="text-xs text-red-500 font-medium hover:underline cursor-pointer"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => pdfInputRef.current?.click()}
+          className="aspect-video w-full rounded-2xl border-2 border-dashed border-border/80 dark:border-admin-field-border-strong hover:border-primary/60 bg-neutral-50 dark:bg-admin-field hover:bg-neutral-100/80 dark:hover:bg-admin-field-hover transition-all flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground cursor-pointer"
+        >
+          <RiFilePdfLine className="h-8 w-8 text-red-400" />
+          <span className="text-xs font-semibold">Attach PDF Resource</span>
+          <span className="text-[11px] text-muted-foreground">Optional cheat sheet / document</span>
+        </button>
+      )}
+    </div>
+  );
+
+  return () => {
       if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
     };
   }, []);
@@ -353,7 +542,12 @@ export function AddBlogForm({
 
     const targetBlogId = isEdit ? initialData?._id : draftBlogId;
 
-    if (!imageFile && !imagePreview && (isPublished || !targetBlogId)) {
+    if (useCarousel) {
+      if (carouselItems.length === 0 && (isPublished || !targetBlogId)) {
+        toast.error("Please add at least one image to the carousel");
+        return;
+      }
+    } else if (!imageFile && !imagePreview && (isPublished || !targetBlogId)) {
       toast.error("A thumbnail cover image is required");
       return;
     }
@@ -369,14 +563,33 @@ export function AddBlogForm({
         category,
         isPublished: Boolean(isPublished),
         removePdf,
+        useCarousel,
       };
 
       // Always include slug when editing so the backend preserves/updates it
       if (isEdit) blogPayload.slug = slug.trim();
 
       const formData = new FormData();
+      if (useCarousel) {
+        let newFileIndex = 0;
+        const carouselOrder = carouselItems.map((item) => {
+          if (item.file) {
+            const fieldKey = `carousel_${newFileIndex++}`;
+            formData.append(fieldKey, item.file);
+            return { type: "new", fieldKey };
+          }
+          return { type: "existing", url: item.existingUrl || item.previewUrl };
+        });
+        blogPayload.carouselOrder = carouselOrder;
+      } else {
+        if (imageFile) {
+          formData.append("image", imageFile);
+        } else if (imagePreview && /^https?:\/\//i.test(imagePreview)) {
+          blogPayload.featuredImageUrl = imagePreview;
+        }
+      }
+
       formData.append("blog", JSON.stringify(blogPayload));
-      if (imageFile) formData.append("image", imageFile);
       if (pdfFile) formData.append("pdf", pdfFile);
 
       if (targetBlogId) {
@@ -405,6 +618,77 @@ export function AddBlogForm({
       setIsSaving(false);
     }
   };
+
+  const renderPdfAttachment = () => (
+    <div>
+      <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+        PDF Attachment (Optional)
+      </label>
+
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf"
+        onChange={handlePdfChange}
+        className="hidden"
+      />
+
+      {pdfFileName && !removePdf ? (
+        <div className="aspect-video w-full rounded-2xl border border-border/80 dark:border-admin-field-border-strong bg-neutral-50 dark:bg-admin-field p-4 flex flex-col items-center justify-center text-center gap-2">
+          <RiFilePdfLine className="h-10 w-10 text-red-500" />
+          <p className="text-xs font-semibold text-foreground truncate max-w-[200px]">
+            {pdfFileName}
+          </p>
+          <div className="flex items-center gap-2 mt-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (pdfFile) {
+                  window.open(URL.createObjectURL(pdfFile), "_blank", "noopener,noreferrer");
+                } else if (initialData?._id) {
+                  const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api").replace(/\/+$/, "");
+                  window.open(`${base}/blog/${initialData._id}/pdf`, "_blank", "noopener,noreferrer");
+                }
+              }}
+              className="text-xs text-primary font-medium hover:underline cursor-pointer"
+            >
+              Preview
+            </button>
+            <span className="text-muted-foreground">•</span>
+            <button
+              type="button"
+              onClick={() => pdfInputRef.current?.click()}
+              className="text-xs text-foreground font-medium hover:underline cursor-pointer"
+            >
+              Replace
+            </button>
+            <span className="text-muted-foreground">•</span>
+            <button
+              type="button"
+              onClick={() => {
+                setPdfFile(null);
+                setPdfFileName("");
+                setRemovePdf(true);
+              }}
+              className="text-xs text-red-500 font-medium hover:underline cursor-pointer"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => pdfInputRef.current?.click()}
+          className="aspect-video w-full rounded-2xl border-2 border-dashed border-border/80 dark:border-admin-field-border-strong hover:border-primary/60 bg-neutral-50 dark:bg-admin-field hover:bg-neutral-100/80 dark:hover:bg-admin-field-hover transition-all flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground cursor-pointer"
+        >
+          <RiFilePdfLine className="h-8 w-8 text-red-400" />
+          <span className="text-xs font-semibold">Attach PDF Resource</span>
+          <span className="text-[11px] text-muted-foreground">Optional cheat sheet / document</span>
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -512,148 +796,148 @@ export function AddBlogForm({
         </div>
       </div>
 
-      {/* 3. Cover Image & PDF Attachments */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Cover Image */}
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-            Featured Image {!isEdit && <span className="text-red-500">*</span>}
-          </label>
+      {/* 3. Cover Image / Carousel & PDF Attachments */}
+      <div className="space-y-4">
+        {useCarousel ? (
+          <>
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Carousel Images {!isEdit && <span className="text-red-500">*</span>}
+                </label>
 
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleImageChange}
-            className="hidden"
-          />
-
-          {imagePreview ? (
-            <PhotoProvider speed={() => 300} maskOpacity={0.85}>
-              <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-border/80 dark:border-admin-field-border-strong group bg-neutral-50 dark:bg-admin-field">
-                <PhotoView src={imagePreview}>
-                  <img
-                    src={imagePreview}
-                    alt="Cover Preview"
-                    className="h-full w-full object-cover cursor-zoom-in transition-transform duration-200 group-hover:scale-105"
-                  />
-                </PhotoView>
-                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
-                  <PhotoView src={imagePreview}>
-                    <button
-                      type="button"
-                      className="px-3 py-1.5 text-xs font-semibold bg-white text-black rounded-lg shadow cursor-pointer pointer-events-auto flex items-center gap-1 hover:bg-neutral-100 transition-colors"
-                      title="Preview in full screen"
-                    >
-                      <RiEyeLine className="h-3.5 w-3.5" />
-                      <span>Preview</span>
-                    </button>
-                  </PhotoView>
-                  <button
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                    className="px-3 py-1.5 text-xs font-semibold bg-white text-black rounded-lg shadow cursor-pointer pointer-events-auto hover:bg-neutral-100 transition-colors"
-                  >
-                    Change
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setImageFile(null);
-                      setImagePreview("");
+                <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Use Image Carousel
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={useCarousel}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setUseCarousel(next);
+                      if (!next && carouselItems.length > 0) {
+                        const first = carouselItems[0];
+                        setImagePreview(first.previewUrl);
+                        setImageFile(first.file || null);
+                      }
                     }}
-                    className="p-1.5 text-xs font-semibold bg-red-500 text-white rounded-lg shadow cursor-pointer pointer-events-auto hover:bg-red-600 transition-colors"
-                    title="Remove image"
-                  >
-                    <RiDeleteBinLine className="h-4 w-4" />
-                  </button>
-                </div>
+                    className="sr-only peer"
+                  />
+                  <div className="relative w-9 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary shadow-2xs" />
+                </label>
               </div>
-            </PhotoProvider>
-          ) : (
-            <button
-              type="button"
-              onClick={() => imageInputRef.current?.click()}
-              className="aspect-video w-full rounded-2xl border-2 border-dashed border-border/80 dark:border-admin-field-border-strong hover:border-primary/60 bg-neutral-50 dark:bg-admin-field hover:bg-neutral-100/80 dark:hover:bg-admin-field-hover transition-all flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <RiImageAddLine className="h-8 w-8 text-primary" />
-              <span className="text-xs font-semibold">Upload Featured Image</span>
-              <span className="text-[11px] text-muted-foreground">PNG, JPG, WebP</span>
-            </button>
-          )}
-        </div>
 
-        {/* PDF Attachment */}
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-            PDF Attachment (Optional)
-          </label>
-
-          <input
-            ref={pdfInputRef}
-            type="file"
-            accept="application/pdf"
-            onChange={handlePdfChange}
-            className="hidden"
-          />
-
-          {pdfFileName && !removePdf ? (
-            <div className="aspect-video w-full rounded-2xl border border-border/80 dark:border-admin-field-border-strong bg-neutral-50 dark:bg-admin-field p-4 flex flex-col items-center justify-center text-center gap-2">
-              <RiFilePdfLine className="h-10 w-10 text-red-500" />
-              <p className="text-xs font-semibold text-foreground truncate max-w-[200px]">
-                {pdfFileName}
-              </p>
-              <div className="flex items-center gap-2 mt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (pdfFile) {
-                      // Newly selected local file — use blob URL
-                      window.open(URL.createObjectURL(pdfFile), "_blank", "noopener,noreferrer");
-                    } else if (initialData?._id) {
-                      // Existing PDF (URL or buffer) — backend handles both transparently
-                      const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api").replace(/\/+$/, "");
-                      window.open(`${base}/blog/${initialData._id}/pdf`, "_blank", "noopener,noreferrer");
-                    }
-                  }}
-                  className="text-xs text-primary font-medium hover:underline cursor-pointer"
-                >
-                  Preview
-                </button>
-                <span className="text-muted-foreground">•</span>
-                <button
-                  type="button"
-                  onClick={() => pdfInputRef.current?.click()}
-                  className="text-xs text-foreground font-medium hover:underline cursor-pointer"
-                >
-                  Replace
-                </button>
-                <span className="text-muted-foreground">•</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPdfFile(null);
-                    setPdfFileName("");
-                    setRemovePdf(true);
-                  }}
-                  className="text-xs text-red-500 font-medium hover:underline cursor-pointer"
-                >
-                  Remove
-                </button>
-              </div>
+              <CarouselImageManager
+                items={carouselItems}
+                onChange={setCarouselItems}
+                maxImages={10}
+              />
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => pdfInputRef.current?.click()}
-              className="aspect-video w-full rounded-2xl border-2 border-dashed border-border/80 dark:border-admin-field-border-strong hover:border-primary/60 bg-neutral-50 dark:bg-admin-field hover:bg-neutral-100/80 dark:hover:bg-admin-field-hover transition-all flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <RiFilePdfLine className="h-8 w-8 text-red-400" />
-              <span className="text-xs font-semibold">Attach PDF Resource</span>
-              <span className="text-[11px] text-muted-foreground">Optional cheat sheet / document</span>
-            </button>
-          )}
-        </div>
+
+            <div className="max-w-sm">{renderPdfAttachment()}</div>
+          </>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Cover Image */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Featured Image {!isEdit && <span className="text-red-500">*</span>}
+                </label>
+
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    Use Carousel
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={useCarousel}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setUseCarousel(next);
+                      if (next && carouselItems.length === 0 && imagePreview) {
+                        setCarouselItems([
+                          {
+                            id: `seed_${Date.now()}`,
+                            previewUrl: imagePreview,
+                            ...(imageFile ? { file: imageFile } : { existingUrl: imagePreview }),
+                          },
+                        ]);
+                      }
+                    }}
+                    className="sr-only peer"
+                  />
+                  <div className="relative w-9 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary shadow-2xs" />
+                </label>
+              </div>
+
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="hidden"
+              />
+
+              {imagePreview ? (
+                <PhotoProvider speed={() => 300} maskOpacity={0.85}>
+                  <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-border/80 dark:border-admin-field-border-strong group bg-neutral-50 dark:bg-admin-field">
+                    <PhotoView src={imagePreview}>
+                      <img
+                        src={imagePreview}
+                        alt="Cover Preview"
+                        className="h-full w-full object-cover cursor-zoom-in transition-transform duration-200 group-hover:scale-105"
+                      />
+                    </PhotoView>
+                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
+                      <PhotoView src={imagePreview}>
+                        <button
+                          type="button"
+                          className="px-3 py-1.5 text-xs font-semibold bg-white text-black rounded-lg shadow cursor-pointer pointer-events-auto flex items-center gap-1 hover:bg-neutral-100 transition-colors"
+                          title="Preview in full screen"
+                        >
+                          <RiEyeLine className="h-3.5 w-3.5" />
+                          <span>Preview</span>
+                        </button>
+                      </PhotoView>
+                      <button
+                        type="button"
+                        onClick={() => imageInputRef.current?.click()}
+                        className="px-3 py-1.5 text-xs font-semibold bg-white text-black rounded-lg shadow cursor-pointer pointer-events-auto hover:bg-neutral-100 transition-colors"
+                      >
+                        Change
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageFile(null);
+                          setImagePreview("");
+                        }}
+                        className="p-1.5 text-xs font-semibold bg-red-500 text-white rounded-lg shadow cursor-pointer pointer-events-auto hover:bg-red-600 transition-colors"
+                        title="Remove image"
+                      >
+                        <RiDeleteBinLine className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </PhotoProvider>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => imageInputRef.current?.click()}
+                  className="aspect-video w-full rounded-2xl border-2 border-dashed border-border/80 dark:border-admin-field-border-strong hover:border-primary/60 bg-neutral-50 dark:bg-admin-field hover:bg-neutral-100/80 dark:hover:bg-admin-field-hover transition-all flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <RiImageAddLine className="h-8 w-8 text-primary" />
+                  <span className="text-xs font-semibold">Upload Featured Image</span>
+                  <span className="text-[11px] text-muted-foreground">PNG, JPG, WebP</span>
+                </button>
+              )}
+            </div>
+
+            {renderPdfAttachment()}
+          </div>
+        )}
       </div>
 
       {/* 4. Rich Article Content with Quill WYSIWYG */}

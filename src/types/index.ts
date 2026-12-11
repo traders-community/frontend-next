@@ -6,6 +6,8 @@ export interface Blog {
   description: string;
   category: string;
   image: string;
+  useCarousel?: boolean;
+  images?: string[];
   views?: number;
   isPublished: boolean;
   createdAt: string;

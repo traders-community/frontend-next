@@ -9,6 +9,7 @@ import { SocialShare } from "@/components/blog/social-share";
 import { BlogComments } from "@/components/blog/blog-comments";
 import { AdminPreviewBanner } from "@/components/blog/admin-preview-banner";
 import { BlogViewCounter } from "@/components/blog/blog-view-counter";
+import { BlogHeroCarousel } from "@/components/blog/blog-hero-carousel";
 import { FadeIn } from "@/components/motion";
 
 interface BlogDetailViewProps {
@@ -89,25 +90,29 @@ export function BlogDetailView({
           </div>
         </header>
 
-        {/* Hero Image Banner - 16:9 Aspect Ratio */}
+        {/* Hero Image / Carousel Banner - 16:9 Aspect Ratio */}
         <div className="w-full my-6 sm:my-10">
-          <div className="relative w-full aspect-video overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 shadow-xl shadow-primary/5 bg-muted">
-            {blog.image ? (
-              <Image
-                src={blog.image}
-                alt={blog.title}
-                fill
-                priority
-                sizes="(max-width: 1280px) 100vw, 1280px"
-                className="object-cover"
-                unoptimized={blog.image.startsWith("http://localhost") || blog.image.startsWith("data:")}
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center bg-card text-primary font-bold text-xl">
-                {blog.category}
-              </div>
-            )}
-          </div>
+          {blog.useCarousel && blog.images && blog.images.length > 0 ? (
+            <BlogHeroCarousel images={blog.images} title={blog.title} />
+          ) : (
+            <div className="relative w-full aspect-video overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 shadow-xl shadow-primary/5 bg-muted">
+              {blog.image ? (
+                <Image
+                  src={blog.image}
+                  alt={blog.title}
+                  fill
+                  priority
+                  sizes="(max-width: 1280px) 100vw, 1280px"
+                  className="object-cover"
+                  unoptimized={blog.image.startsWith("http://localhost") || blog.image.startsWith("data:")}
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-card text-primary font-bold text-xl">
+                  {blog.category}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </FadeIn>
 
