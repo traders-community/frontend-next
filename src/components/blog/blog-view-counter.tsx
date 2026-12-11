@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { RiEyeLine } from "@remixicon/react";
 import { blogService } from "@/services/blog.service";
+import { ViewCount } from "@/components/blog/view-count";
 
 interface BlogViewCounterProps {
   blogId: string;
@@ -50,14 +50,7 @@ export function BlogViewCounter({
       });
   }, [blogId, isDraftPreview]);
 
-  return (
-    <span className="inline-flex items-center gap-1">
-      <RiEyeLine className="w-3.5 h-3.5" aria-hidden="true" />
-      <span>
-        {views.toLocaleString("en-IN")} {views === 1 ? "view" : "views"}
-      </span>
-    </span>
-  );
+  return <ViewCount count={views} showLabel />;
 }
 
 export default BlogViewCounter;

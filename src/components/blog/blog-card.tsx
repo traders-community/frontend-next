@@ -8,6 +8,7 @@ import { RiTimeLine, RiCalendarLine, RiFilePdf2Line, RiArrowRightUpLine } from "
 import { Blog } from "@/types";
 import { formatDate, getPlainExcerpt, calculateReadingTime } from "@/lib/utils";
 import { EASE } from "@/lib/motion";
+import { ViewCount } from "@/components/blog/view-count";
 
 interface BlogCardProps {
   blog: Blog;
@@ -83,26 +84,34 @@ export function BlogCard({ blog, priority = false }: BlogCardProps) {
             {excerpt}
           </p>
 
-          {/* Footer Meta: Date, Reading Time & Read Indicator */}
-          <div className="mt-auto pt-3.5 border-t border-border/50 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <div className="flex items-center gap-2 min-w-0">
+          {/* Footer Meta: Date, Reading Time, Views & North-East Arrow */}
+          <div className="mt-auto pt-3.5 border-t border-border/50 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-1.5 min-w-0 flex-nowrap overflow-hidden">
               {formattedDate && (
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <RiCalendarLine className="w-3.5 h-3.5 text-primary/70 shrink-0" />
-                  <span>{formattedDate}</span>
-                </span>
+                <>
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                    <RiCalendarLine className="w-3 h-3 text-primary/70 shrink-0" />
+                    <span>{formattedDate}</span>
+                  </span>
+                  <span className="text-border shrink-0">•</span>
+                </>
               )}
-              <span className="text-border">•</span>
-              <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <RiTimeLine className="w-3.5 h-3.5 text-primary/70 shrink-0" />
+              <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 tabular-nums">
+                <RiTimeLine className="w-3 h-3 text-primary/70 shrink-0" />
                 <span>{readingTime} min</span>
               </span>
+              <span className="text-border shrink-0">•</span>
+              <ViewCount
+                count={blog.views ?? 0}
+                className="shrink-0"
+                iconClassName="w-3 h-3 text-primary/70"
+              />
             </div>
 
-            <span className="inline-flex items-center gap-0.5 font-semibold text-primary opacity-80 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0">
-              <span>Read</span>
-              <RiArrowRightUpLine className="w-3.5 h-3.5" />
-            </span>
+            <RiArrowRightUpLine
+              aria-hidden="true"
+              className="w-3.5 h-3.5 text-primary opacity-80 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0"
+            />
           </div>
         </div>
       </Link>
