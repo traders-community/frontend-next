@@ -11,6 +11,8 @@ import { AdminPreviewBanner } from "@/components/blog/admin-preview-banner";
 import { BlogViewCounter } from "@/components/blog/blog-view-counter";
 import { BlogHeroCarousel } from "@/components/blog/blog-hero-carousel";
 import { FadeIn } from "@/components/motion";
+import { api } from "@/lib/api/client";
+import { RiFilePdf2Line, RiExternalLinkLine } from "@remixicon/react";
 
 interface BlogDetailViewProps {
   blog: Blog;
@@ -118,6 +120,55 @@ export function BlogDetailView({
 
       {/* Content Container - Full Width matching Navbar and Footer */}
       <div className="w-full">
+        {/* Top Article Utility Strip: Compact PDF Attachment & Google Preferred Source */}
+        <div
+          className={`mb-6 sm:mb-8 pb-5 border-b border-border/60 flex flex-col sm:flex-row sm:items-center gap-3 ${
+            blog.pdf && blog.pdf.name ? "sm:justify-between" : "sm:justify-end"
+          }`}
+        >
+          {blog.pdf && blog.pdf.name && (
+            <a
+              href={`${api.baseURL}/blog/${blog.slug || blog._id}/pdf`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Preview ${blog.pdf.name}`}
+              className="group w-full sm:w-auto h-[40px] inline-flex items-center justify-between gap-3 px-3 bg-card/80 border border-border/80 hover:border-primary/50 rounded-xl transition-all duration-200 sm:max-w-sm"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-1.5 bg-red-500/10 text-red-500 rounded-lg shrink-0 group-hover:bg-red-500 group-hover:text-white transition-colors">
+                  <RiFilePdf2Line className="w-4 h-4" />
+                </div>
+                <span className="text-xs sm:text-sm font-medium text-foreground truncate max-w-[200px] sm:max-w-[220px] group-hover:text-primary transition-colors">
+                  {blog.pdf.name}
+                </span>
+              </div>
+              <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-primary opacity-85 group-hover:opacity-100 transition-opacity">
+                <span>Preview</span>
+                <RiExternalLinkLine className="w-3.5 h-3.5" />
+              </span>
+            </a>
+          )}
+
+          <a
+            href="https://www.google.com/preferences/source?q=traderscommunity.in"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Add Traders Community as a preferred source on Google"
+            className="self-center sm:self-auto h-[48px] inline-flex items-center transition-transform hover:scale-[1.02] active:scale-[0.98] focus:outline-none rounded-xl shrink-0"
+          >
+            <img
+              src="/google_light.png"
+              alt="Add Traders Community as a preferred source on Google"
+              className="google-badge-light h-[46px] w-auto object-contain cursor-pointer"
+            />
+            <img
+              src="/google_dark.png"
+              alt="Add Traders Community as a preferred source on Google"
+              className="google-badge-dark h-[46px] w-auto object-contain cursor-pointer"
+            />
+          </a>
+        </div>
+
         {/* Main Rich-Text Content with Table & Media Overflow Containment */}
         <ArticleRenderer html={blog.description} />
 
