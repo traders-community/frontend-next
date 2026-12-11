@@ -86,11 +86,23 @@ export interface ClickedSubscriberInfo {
   clickedAt: string;
 }
 
+export interface CustomCampaignContent {
+  badge?: string;
+  heading?: string;
+  bodyHtml?: string;
+  imageUrl?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  linkTarget?: "both" | "image" | "button";
+}
+
 export interface NewsletterCampaign {
   _id: string;
   title: string;
   subject: string;
   type: CampaignType;
+  recipientMode?: "all" | "selected";
+  customContent?: CustomCampaignContent;
   blog?: {
     _id: string;
     title: string;

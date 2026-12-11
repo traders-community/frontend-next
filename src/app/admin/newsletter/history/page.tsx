@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import {
   RiMailSendLine,
@@ -21,9 +22,12 @@ import { newsletterService } from "@/services/newsletter.service";
 import { NewsletterCampaign, NewsletterStats, CampaignType, CampaignStatus } from "@/types";
 import { AdminDataTable, ColumnDef } from "@/components/admin/admin-data-table";
 import { AdminModal } from "@/components/admin/admin-modal";
+import { PhotoProvider, PhotoView } from "react-photo-view";
+import "react-photo-view/dist/react-photo-view.css";
 import { formatDateTime, cn } from "@/lib/utils";
 
 export default function AdminNewsletterHistoryPage() {
+  const router = useRouter();
   const [campaigns, setCampaigns] = useState<NewsletterCampaign[]>([]);
   const [stats, setStats] = useState<NewsletterStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,10 +52,10 @@ export default function AdminNewsletterHistoryPage() {
   const [logPageSize, setLogPageSize] = useState(5);
   const [logSearch, setLogSearch] = useState("");
 
-  // Fetch campaigns
-  const fetchData = useCallback(async () => {
+  // Fetch campaigns (supports silent background refresh without spinner flicker)
+  const fetchData = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [campRes, statsRes] = await Promise.all([
         newsletterService.getCampaigns({
           page: currentPage,
@@ -69,7 +73,7 @@ export default function AdminNewsletterHistoryPage() {
         setCampaigns(campRes.data.campaigns || []);
         setTotalPages(campRes.data.totalPages || 1);
         setTotalItems(campRes.data.total || 0);
-      } else {
+      } else if (!silent) {
         toast.error(campRes.data?.message || "Failed to load campaign history");
       }
 
@@ -77,16 +81,43 @@ export default function AdminNewsletterHistoryPage() {
         setStats(statsRes.data.stats);
       }
     } catch (error: unknown) {
-      const err = error as { message?: string };
-      toast.error(err.message || "Error fetching history");
+      if (!silent) {
+        const err = error as { message?: string };
+        toast.error(err.message || "Error fetching history");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [currentPage, pageSize, typeFilter, statusFilter, search, sortKey, sortDirection]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // Auto-poll silently every 3s while any campaign is still "processing"
+  const hasProcessingCampaign =
+    campaigns.some((c) => c.status === "processing") ||
+    selectedCampaign?.status === "processing";
+
+  useEffect(() => {
+    if (!hasProcessingCampaign) return;
+
+    const interval = setInterval(() => {
+      fetchData(true);
+      if (selectedCampaign?._id && selectedCampaign.status === "processing") {
+        newsletterService
+          .getCampaignDetails(selectedCampaign._id)
+          .then((res) => {
+            if (res.data?.success && res.data.campaign) {
+              setSelectedCampaign(res.data.campaign);
+            }
+          })
+          .catch(() => {});
+      }
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [hasProcessingCampaign, fetchData, selectedCampaign?._id, selectedCampaign?.status]);
 
   // Enhanced Click Logs with Batch Assignment & Scalable Filtering
   const allClickLogsWithBatch = useMemo(() => {
@@ -201,7 +232,7 @@ export default function AdminNewsletterHistoryPage() {
     }
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20">
-        <span>Broadcast</span>
+        <span>Custom Mail</span>
       </span>
     );
   };
@@ -232,6 +263,14 @@ export default function AdminNewsletterHistoryPage() {
     } catch {
       return <span className="text-xs text-muted-foreground">—</span>;
     }
+  };
+
+  // Helper to determine whether a campaign contains any tracked links
+  const hasTrackableLinks = (campaign: NewsletterCampaign) => {
+    if (campaign.type === "custom") {
+      return Boolean(campaign.customContent?.ctaUrl?.trim());
+    }
+    return campaign.type === "blog_publish";
   };
 
   // Columns definition
@@ -276,7 +315,7 @@ export default function AdminNewsletterHistoryPage() {
                   ? "Blog Alert"
                   : item.type === "welcome"
                   ? "Welcome Email"
-                  : "Broadcast"}
+                  : "Custom Mail"}
               </span>
               {item.blog?.category && (
                 <>
@@ -340,6 +379,14 @@ export default function AdminNewsletterHistoryPage() {
       label: "Clicks & CTR",
       sortable: true,
       render: (item) => {
+        if (!hasTrackableLinks(item)) {
+          return (
+            <span className="text-xs text-muted-foreground">
+              No links in email
+            </span>
+          );
+        }
+
         const clicks = item.clicksCount || 0;
         const uniqueClicks = item.uniqueClicksCount || 0;
         const sent = item.sentCount || 0;
@@ -466,6 +513,11 @@ export default function AdminNewsletterHistoryPage() {
           setSearch(val);
           setCurrentPage(1);
         }}
+        actionButton={{
+          label: "Send Custom Mail",
+          icon: RiMailSendLine,
+          onClick: () => router.push("/admin/newsletter/compose"),
+        }}
         filterActive={typeFilter !== "all" || statusFilter !== "all"}
         filterContent={
           <div className="space-y-4">
@@ -496,7 +548,7 @@ export default function AdminNewsletterHistoryPage() {
                   { label: "All Types", val: "all" },
                   { label: "Blog Publish Alert", val: "blog_publish" },
                   { label: "Welcome Email", val: "welcome" },
-                  { label: "Broadcast", val: "custom" },
+                  { label: "Custom Mail", val: "custom" },
                 ].map((opt) => (
                   <button
                     key={opt.val}
@@ -639,6 +691,34 @@ export default function AdminNewsletterHistoryPage() {
                   {selectedCampaign.subject}
                 </p>
               </div>
+
+              {/* Custom Mail Content Summary */}
+              {selectedCampaign.type === "custom" && selectedCampaign.customContent && (
+                <div className="pt-2 border-t border-border/40 space-y-2">
+                  {selectedCampaign.customContent.imageUrl && (
+                    <PhotoProvider speed={() => 300} maskOpacity={0.85}>
+                      <PhotoView src={selectedCampaign.customContent.imageUrl}>
+                        <img
+                          src={selectedCampaign.customContent.imageUrl}
+                          alt={selectedCampaign.customContent.heading || selectedCampaign.title}
+                          className="w-full h-auto max-h-56 object-contain rounded-lg border border-border/60 bg-background cursor-zoom-in"
+                          title="Click to view full image"
+                        />
+                      </PhotoView>
+                    </PhotoProvider>
+                  )}
+                  {selectedCampaign.customContent.heading && (
+                    <p className="text-xs font-semibold text-foreground">
+                      {selectedCampaign.customContent.heading}
+                    </p>
+                  )}
+                  {selectedCampaign.customContent.ctaLabel && selectedCampaign.customContent.ctaUrl && (
+                    <p className="text-[11px] text-primary break-all">
+                      CTA: {selectedCampaign.customContent.ctaLabel} → {selectedCampaign.customContent.ctaUrl}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Unified Stats Strip */}
@@ -658,20 +738,28 @@ export default function AdminNewsletterHistoryPage() {
               <div className="space-y-0.5">
                 <span className="text-[11px] font-medium text-muted-foreground">Unique Clicks</span>
                 <p className="text-base sm:text-lg font-bold text-blue-400">
-                  {selectedCampaign.uniqueClicksCount || 0}
+                  {hasTrackableLinks(selectedCampaign)
+                    ? selectedCampaign.uniqueClicksCount || 0
+                    : "—"}
                 </p>
               </div>
               <div className="space-y-0.5">
                 <span className="text-[11px] font-medium text-muted-foreground">Click Rate</span>
-                <p className="text-base sm:text-lg font-bold text-primary">
-                  {selectedCampaign.sentCount > 0
-                    ? (
-                        (selectedCampaign.uniqueClicksCount / selectedCampaign.sentCount) *
-                        100
-                      ).toFixed(1)
-                    : "0.0"}
-                  %
-                </p>
+                {hasTrackableLinks(selectedCampaign) ? (
+                  <p className="text-base sm:text-lg font-bold text-primary">
+                    {selectedCampaign.sentCount > 0
+                      ? (
+                          (selectedCampaign.uniqueClicksCount / selectedCampaign.sentCount) *
+                          100
+                        ).toFixed(1)
+                      : "0.0"}
+                    %
+                  </p>
+                ) : (
+                  <p className="text-xs font-medium text-muted-foreground pt-1">
+                    No links in email
+                  </p>
+                )}
               </div>
             </div>
 

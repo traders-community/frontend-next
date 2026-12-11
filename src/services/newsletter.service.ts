@@ -112,4 +112,27 @@ export const newsletterService = {
       "/newsletter/admin/smtp-status"
     );
   },
+
+  /**
+   * Admin: Send a test email using the custom broadcast template
+   */
+  async sendCustomTestEmail(formData: FormData) {
+    return api.post<{
+      success: boolean;
+      message: string;
+      imageUrl?: string;
+      simulated?: boolean;
+    }>("/newsletter/admin/campaigns/custom/test", formData);
+  },
+
+  /**
+   * Admin: Send a custom broadcast email to all or selected active subscribers
+   */
+  async sendCustomCampaign(formData: FormData) {
+    return api.post<{
+      success: boolean;
+      message: string;
+      campaign?: NewsletterCampaign;
+    }>("/newsletter/admin/campaigns/custom/send", formData);
+  },
 };

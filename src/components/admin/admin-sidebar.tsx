@@ -284,6 +284,7 @@ export function AdminSidebar() {
       icon: RiMailSendLine,
       subItems: [
         { label: "Subscribers", href: "/admin/newsletter/subscribers" },
+        { label: "Custom Mail", href: "/admin/newsletter/compose" },
         { label: "Sent History", href: "/admin/newsletter/history" },
       ],
     },
