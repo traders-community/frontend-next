@@ -470,6 +470,49 @@ export function AddBlogForm({
       });
   }, [category]);
 
+  // Quick-create category inline from the dropdown and place it last in order
+  const handleQuickCreateCategory = async (rawName: string) => {
+    const trimmed = rawName.trim();
+    if (!trimmed) return;
+
+    const existing = categories.find(
+      (c) => c.name.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (existing) {
+      setCategory(existing.name);
+      toast.info(`Selected existing category "${existing.name}"`);
+      return;
+    }
+
+    const maxOrder = categories.reduce(
+      (max, c) => Math.max(max, typeof c.sortOrder === "number" ? c.sortOrder : 0),
+      -1
+    );
+
+    try {
+      const res = await categoryService.createCategory({
+        name: trimmed,
+        isActive: true,
+        sortOrder: maxOrder + 1,
+      });
+
+      if (res.data?.success && res.data.category) {
+        const created = res.data.category;
+        setCategories((prev) => [...prev, created]);
+        setCategory(created.name);
+        toast.success(`Category "${created.name}" created`);
+      } else {
+        const msg = res.data?.message || "Failed to create category";
+        toast.error(msg);
+        throw new Error(msg);
+      }
+    } catch (error: unknown) {
+      const err = error as { message?: string };
+      toast.error(err.message || "Failed to create category");
+      throw error;
+    }
+  };
+
   // Image Selection
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -777,6 +820,9 @@ export function AddBlogForm({
               value: cat.name,
               label: cat.name,
             }))}
+            onCreateOption={handleQuickCreateCategory}
+            createLabel="Add Category"
+            createPlaceholder="Category name..."
           />
         </div>
 

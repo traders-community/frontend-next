@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { RiArrowDownSLine, RiCheckLine } from "@remixicon/react";
+import { RiArrowDownSLine, RiCheckLine, RiAddLine, RiCloseLine, RiLoader4Line } from "@remixicon/react";
 import { cn } from "@/lib/utils";
 
 export interface SelectOption {
@@ -18,6 +18,9 @@ export interface AdminSelectProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  onCreateOption?: (name: string) => Promise<void>;
+  createLabel?: string;
+  createPlaceholder?: string;
 }
 
 export function AdminSelect({
@@ -27,8 +30,14 @@ export function AdminSelect({
   placeholder = "Select an option",
   disabled = false,
   className,
+  onCreateOption,
+  createLabel = "Add Category",
+  createPlaceholder = "New category name...",
 }: AdminSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+  const [newOptionName, setNewOptionName] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Normalize options to SelectOption objects
@@ -68,9 +77,32 @@ export function AdminSelect({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setIsAdding(false);
+      setNewOptionName("");
+    }
+  }, [isOpen]);
+
   const handleSelect = (optionValue: string) => {
     onChange(optionValue);
     setIsOpen(false);
+  };
+
+  const handleCreate = async () => {
+    const trimmed = newOptionName.trim();
+    if (!trimmed || !onCreateOption || isCreating) return;
+    try {
+      setIsCreating(true);
+      await onCreateOption(trimmed);
+      setNewOptionName("");
+      setIsAdding(false);
+      setIsOpen(false);
+    } catch {
+      // Caller handles error toast; keep input open so user can edit
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   return (
@@ -119,48 +151,113 @@ export function AdminSelect({
       {isOpen && (
         <div
           role="listbox"
-          className="absolute top-full left-0 right-0 mt-1.5 z-50 rounded-xl bg-card border border-border/80 dark:border-admin-field-border-strong shadow-2xl p-1.5 space-y-0.5 max-h-60 overflow-y-auto animate-in fade-in-0 zoom-in-95 duration-100"
+          className="absolute top-full left-0 right-0 mt-1.5 z-50 rounded-xl bg-card border border-border/80 dark:border-admin-field-border-strong shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100"
         >
-          {normalizedOptions.length === 0 ? (
-            <div className="p-3 text-xs text-muted-foreground text-center">
-              No options available
-            </div>
-          ) : (
-            normalizedOptions.map((opt) => {
-              const isSelected = opt.value === value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => handleSelect(opt.value)}
-                  className={cn(
-                    "w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-lg text-left transition-colors cursor-pointer",
-                    "flex items-center justify-between gap-2",
-                    isSelected
-                      ? "bg-primary/15 text-primary font-semibold"
-                      : "text-foreground hover:bg-neutral-100 dark:hover:bg-surface-hover"
-                  )}
-                  role="option"
-                  aria-selected={isSelected}
-                >
-                  <span className="flex items-center gap-2 truncate">
-                    {opt.icon && (
-                      <opt.icon
-                        className={cn(
-                          "h-4 w-4 shrink-0",
-                          isSelected ? "text-primary" : "text-muted-foreground"
-                        )}
-                      />
+          <div className="p-1.5 space-y-0.5 max-h-52 overflow-y-auto">
+            {normalizedOptions.length === 0 ? (
+              <div className="p-3 text-xs text-muted-foreground text-center">
+                No options available
+              </div>
+            ) : (
+              normalizedOptions.map((opt) => {
+                const isSelected = opt.value === value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => handleSelect(opt.value)}
+                    className={cn(
+                      "w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-lg text-left transition-colors cursor-pointer",
+                      "flex items-center justify-between gap-2",
+                      isSelected
+                        ? "bg-primary/15 text-primary font-semibold"
+                        : "text-foreground hover:bg-neutral-100 dark:hover:bg-surface-hover"
                     )}
-                    <span className="truncate">{opt.label}</span>
-                  </span>
+                    role="option"
+                    aria-selected={isSelected}
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      {opt.icon && (
+                        <opt.icon
+                          className={cn(
+                            "h-4 w-4 shrink-0",
+                            isSelected ? "text-primary" : "text-muted-foreground"
+                          )}
+                        />
+                      )}
+                      <span className="truncate">{opt.label}</span>
+                    </span>
 
-                  {isSelected && (
-                    <RiCheckLine className="h-4 w-4 text-primary shrink-0" />
-                  )}
+                    {isSelected && (
+                      <RiCheckLine className="h-4 w-4 text-primary shrink-0" />
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          {onCreateOption && (
+            <div className="border-t border-border/70 dark:border-admin-field-border p-1.5 bg-card">
+              {isAdding ? (
+                <div className="flex items-center gap-1.5 w-full">
+                  <input
+                    type="text"
+                    value={newOptionName}
+                    onChange={(e) => setNewOptionName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleCreate();
+                      } else if (e.key === "Escape") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsAdding(false);
+                        setNewOptionName("");
+                      }
+                    }}
+                    placeholder={createPlaceholder}
+                    disabled={isCreating}
+                    autoFocus
+                    className="min-w-0 flex-1 px-2.5 py-1.5 text-xs sm:text-sm rounded-lg bg-neutral-50 dark:bg-admin-field border border-border/80 dark:border-admin-field-border text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreate}
+                    disabled={isCreating || !newOptionName.trim()}
+                    className="shrink-0 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    {isCreating ? (
+                      <RiLoader4Line className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <span>Add</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAdding(false);
+                      setNewOptionName("");
+                    }}
+                    disabled={isCreating}
+                    aria-label="Cancel"
+                    className="shrink-0 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-surface-hover transition-colors cursor-pointer"
+                  >
+                    <RiCloseLine className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsAdding(true)}
+                  className="w-full px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg text-primary hover:bg-primary/10 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RiAddLine className="h-4 w-4 shrink-0" />
+                  <span>{createLabel}</span>
                 </button>
-              );
-            })
+              )}
+            </div>
           )}
         </div>
       )}
