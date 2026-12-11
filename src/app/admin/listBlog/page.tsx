@@ -539,6 +539,8 @@ export default function AdminListBlogPage() {
         }}
         title="Edit Post"
         subtitle={`Updating: ${editingBlog?.title || "Blog post"}`}
+        externalHref={editingBlog ? `/admin/editBlog/${editingBlog._id}` : undefined}
+        externalTitle="Open in full page editor"
         headerBadge={renderAutoSaveBadge()}
         size="3xl"
         isDirty={isFormDirty}
