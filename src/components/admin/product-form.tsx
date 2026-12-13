@@ -549,7 +549,8 @@ export function ProductForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-7">
+    <>
+      <form onSubmit={handleSubmit} className="space-y-7">
       {/* =========================================================================
           1. Title & URL Slug (Slug in Edit Mode Only)
          ========================================================================= */}
@@ -1183,6 +1184,8 @@ export function ProductForm({
           </span>
         </button>
       </div>
+      </form>
+
       {/* Quick Add Telegram Group Modal */}
       <TelegramGroupModal
         isOpen={isGroupModalOpen}
@@ -1194,7 +1197,7 @@ export function ProductForm({
           setTelegramChannelName(created.name);
         }}
       />
-    </form>
+    </>
   );
 }
 
