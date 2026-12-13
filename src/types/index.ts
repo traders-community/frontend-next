@@ -293,6 +293,17 @@ export interface ProductVariation {
   updatedAt?: string;
 }
 
+export interface TelegramGroup {
+  _id: string;
+  name: string;
+  chatId: string;
+  description?: string;
+  isActive: boolean;
+  productCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface Product {
   _id: string;
   id?: string;
@@ -302,6 +313,7 @@ export interface Product {
   longDescription?: string;
   points: string[];
   featuredImage: string;
+  telegramGroupId?: string | null;
   telegramChatId?: string;
   telegramChannelName?: string;
   variations: ProductVariation[];

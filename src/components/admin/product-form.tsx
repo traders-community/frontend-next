@@ -16,10 +16,13 @@ import {
 } from "@remixicon/react";
 import { PhotoProvider, PhotoView } from "react-photo-view";
 import "react-photo-view/dist/react-photo-view.css";
+import Link from "next/link";
 import { productService } from "@/services/product.service";
-import { Product, DurationUnit } from "@/types";
+import { telegramGroupService } from "@/services/telegram-group.service";
+import { Product, DurationUnit, TelegramGroup } from "@/types";
 import { QuillEditor } from "@/components/admin/quill-editor";
 import { AdminSelect } from "@/components/admin/admin-select";
+import { TelegramGroupModal } from "@/components/admin/telegram-group-modal";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import { cn } from "@/lib/utils";
 
@@ -106,17 +109,18 @@ export function ProductForm({
   );
 
   // 7. Telegram Integration
+  const [telegramGroups, setTelegramGroups] = useState<TelegramGroup[]>([]);
+  const [loadingGroups, setLoadingGroups] = useState(true);
+  const [telegramGroupId, setTelegramGroupId] = useState<string>(
+    initialData?.telegramGroupId || ""
+  );
   const [telegramChatId, setTelegramChatId] = useState(
     initialData?.telegramChatId || ""
   );
   const [telegramChannelName, setTelegramChannelName] = useState(
     initialData?.telegramChannelName || ""
   );
-
-  const TELEGRAM_PRESETS = [
-    { name: "T.C fx VIP", chatId: "-1002748136855" },
-    { name: "Trader's Community fx.", chatId: "@TCfxmain" },
-  ];
+  const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
 
   const [isSaving, setIsSaving] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -133,6 +137,7 @@ export function ProductForm({
       setShortDescription(initialData.shortDescription || "");
       setLongDescription(initialData.longDescription || "");
       setPoints(initialData.points || []);
+      setTelegramGroupId(initialData.telegramGroupId || "");
       setTelegramChatId(initialData.telegramChatId || "");
       setTelegramChannelName(initialData.telegramChannelName || "");
       if (initialData.variations && initialData.variations.length > 0) {
@@ -156,6 +161,54 @@ export function ProductForm({
       setImageFile(null);
     }
   }, [initialData]);
+
+  // Fetch dynamic Telegram Groups
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingGroups(true);
+    telegramGroupService
+      .getAdminTelegramGroups({ status: "all" })
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.data?.groups || [];
+        setTelegramGroups(list);
+
+        // Auto-match legacy product chatId if telegramGroupId wasn't stored yet
+        if (!initialData?.telegramGroupId && initialData?.telegramChatId) {
+          const matched = list.find(
+            (g) => g.chatId === initialData.telegramChatId
+          );
+          if (matched) {
+            setTelegramGroupId(matched._id);
+            setTelegramChannelName(matched.name);
+          }
+        }
+      })
+      .catch(() => {
+        // Non-blocking: user can still add a group
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingGroups(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialData?.telegramGroupId, initialData?.telegramChatId]);
+
+  const handleSelectTelegramGroup = (selectedId: string) => {
+    setTelegramGroupId(selectedId);
+    if (!selectedId) {
+      setTelegramChatId("");
+      setTelegramChannelName("");
+      return;
+    }
+    const found = telegramGroups.find((g) => g._id === selectedId);
+    if (found) {
+      setTelegramChatId(found.chatId);
+      setTelegramChannelName(found.name);
+    }
+  };
 
   // Debounced slug check (edit mode only — matching blog pattern)
   const checkSlug = useCallback(
@@ -229,6 +282,7 @@ export function ProductForm({
         shortDescription !== initialShortDesc ||
         longDescription !== initialDesc ||
         isPublished !== initialPublished ||
+        telegramChatId !== (initialData.telegramChatId || "") ||
         Boolean(imageFile) ||
         points.length !== (initialData.points?.length || 0) ||
         variations.length !== (initialData.variations?.length || 0)
@@ -236,6 +290,7 @@ export function ProductForm({
           title.trim() ||
             shortDescription.trim() ||
             longDescription.trim() ||
+            telegramChatId.trim() ||
             imageFile ||
             points.length > 0 ||
             variations.length > 0
@@ -248,6 +303,7 @@ export function ProductForm({
     shortDescription,
     longDescription,
     isPublished,
+    telegramChatId,
     imageFile,
     points,
     variations,
@@ -448,6 +504,7 @@ export function ProductForm({
         variations: cleanVariations,
         isActive: Boolean(isPublished),
         featuredImage: imagePreview,
+        telegramGroupId: telegramGroupId || null,
         telegramChatId: telegramChatId.trim(),
         telegramChannelName: telegramChannelName.trim(),
       };
@@ -881,68 +938,70 @@ export function ProductForm({
 
         {/* Telegram Channel & Group Integration Card */}
         <div className="space-y-3.5 p-4 rounded-2xl bg-neutral-50 dark:bg-admin-field border border-border/80 dark:border-admin-field-border">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div>
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 <RiTelegramLine className="h-4 w-4 text-sky-400" />
-                <span>Telegram VIP Channel / Group Integration</span>
+                <span>Telegram VIP Channel / Group</span>
               </div>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                Connect this product to your Telegram VIP Channel so @TC_Access_Bot automatically issues single-use invite links upon payment.
+                Link this product to a Telegram group so @TC_Access_Bot automatically issues single-use invite links upon payment.
               </p>
             </div>
 
-            {/* Quick Channel Presets Dropdown */}
-            <div className="shrink-0">
-              <select
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (!val) return;
-                  const found = TELEGRAM_PRESETS.find((p) => p.chatId === val);
-                  if (found) {
-                    setTelegramChannelName(found.name);
-                    setTelegramChatId(found.chatId);
-                  }
-                }}
-                className="px-3 py-1.5 text-xs font-medium bg-card border border-border/80 rounded-lg text-foreground cursor-pointer focus:outline-hidden focus:border-primary"
-                defaultValue=""
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsGroupModalOpen(true)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/15 border border-primary/20 transition-colors cursor-pointer"
               >
-                <option value="" disabled>⚡ Quick Pick Preset Channel...</option>
-                {TELEGRAM_PRESETS.map((preset) => (
-                  <option key={preset.chatId} value={preset.chatId}>
-                    {preset.name} ({preset.chatId})
-                  </option>
-                ))}
-              </select>
+                <RiAddLine className="h-3.5 w-3.5" />
+                <span>Add Group</span>
+              </button>
+              <Link
+                href="/admin/telegramGroups"
+                className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-surface border border-border/70 transition-colors"
+              >
+                Manage
+              </Link>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
-                Telegram Channel / Group Name
-              </label>
-              <input
-                type="text"
-                value={telegramChannelName}
-                onChange={(e) => setTelegramChannelName(e.target.value)}
-                placeholder="e.g. T.C fx VIP"
-                className={inputBase}
-              />
-            </div>
+          <div className="space-y-2">
+            <AdminSelect
+              value={telegramGroupId}
+              onChange={handleSelectTelegramGroup}
+              disabled={loadingGroups}
+              placeholder={
+                loadingGroups
+                  ? "Loading Telegram groups..."
+                  : "Select a Telegram group (Optional)"
+              }
+              options={[
+                { value: "", label: "No Telegram Group (Unlinked)" },
+                ...telegramGroups
+                  .filter((g) => g.isActive || g._id === telegramGroupId)
+                  .map((g) => ({
+                    value: g._id,
+                    label: `${g.name} (${g.chatId})${!g.isActive ? " — Inactive" : ""}`,
+                    icon: RiTelegramLine,
+                  })),
+              ]}
+            />
 
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
-                Telegram Chat ID <span className="text-muted-foreground font-normal">(Target Channel ID)</span>
-              </label>
-              <input
-                type="text"
-                value={telegramChatId}
-                onChange={(e) => setTelegramChatId(e.target.value)}
-                placeholder="e.g. -1002748136855"
-                className={inputBase}
-              />
-            </div>
+            {(telegramChatId || telegramChannelName) && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground px-1">
+                <span>Linked:</span>
+                <span className="font-semibold text-foreground">
+                  {telegramChannelName || "Telegram Group"}
+                </span>
+                {telegramChatId && (
+                  <span className="font-mono px-2 py-0.5 rounded-md bg-card border border-border/70 text-foreground">
+                    {telegramChatId}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -1124,6 +1183,17 @@ export function ProductForm({
           </span>
         </button>
       </div>
+      {/* Quick Add Telegram Group Modal */}
+      <TelegramGroupModal
+        isOpen={isGroupModalOpen}
+        onClose={() => setIsGroupModalOpen(false)}
+        onSaved={(created) => {
+          setTelegramGroups((prev) => [created, ...prev]);
+          setTelegramGroupId(created._id);
+          setTelegramChatId(created.chatId);
+          setTelegramChannelName(created.name);
+        }}
+      />
     </form>
   );
 }

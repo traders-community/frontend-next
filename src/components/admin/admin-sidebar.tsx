@@ -26,6 +26,7 @@ import {
   RiShoppingBag3Line,
   RiExchangeDollarLine,
   RiStarLine,
+  RiTelegramLine,
 } from "@remixicon/react";
 import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "motion/react";
@@ -303,6 +304,7 @@ export function AdminSidebar() {
     },
     { label: "Orders", href: "/admin/orders", icon: RiExchangeDollarLine },
     { label: "Reviews", href: "/admin/reviews", icon: RiStarLine },
+    { label: "Telegram Groups", href: "/admin/telegramGroups", icon: RiTelegramLine },
   ];
 
   const systemNav: NavItem[] = [
