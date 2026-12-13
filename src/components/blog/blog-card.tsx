@@ -148,9 +148,9 @@ export function BlogCard({ blog, priority = false }: BlogCardProps) {
               onClick={handleShareClick}
               aria-label={`Share article: ${blog.title}`}
               title="Share article"
-              className="p-1 -m-1 rounded-md text-primary opacity-80 hover:opacity-100 hover:bg-primary/10 transition-all shrink-0 cursor-pointer"
+              className="p-2 -m-2 lg:p-1 lg:-m-1 rounded-lg lg:rounded-md text-primary opacity-85 hover:opacity-100 hover:bg-primary/10 transition-all shrink-0 cursor-pointer"
             >
-              <RiShareLine className="w-3.5 h-3.5" aria-hidden="true" />
+              <RiShareLine className="w-4.5 h-4.5 lg:w-3.5 lg:h-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
