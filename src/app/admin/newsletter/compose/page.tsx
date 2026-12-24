@@ -114,6 +114,10 @@ export default function AdminNewsletterComposePage() {
       toast.error("Please upload an image file (PNG, JPG, WebP)");
       return;
     }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image size must be 5MB or less");
+      return;
+    }
     if (imagePreview.startsWith("blob:")) {
       URL.revokeObjectURL(imagePreview);
     }
@@ -129,6 +133,9 @@ export default function AdminNewsletterComposePage() {
     setImageFile(null);
     setImagePreview("");
     setUploadedImageUrl("");
+    if (linkTarget === "image") {
+      setLinkTarget("both");
+    }
   };
 
   const toggleSubscriber = (id: string) => {
@@ -433,13 +440,7 @@ export default function AdminNewsletterComposePage() {
                   <input
                     type="url"
                     value={ctaUrl}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setCtaUrl(val);
-                      if (val.trim() && hasImage && !ctaLabel.trim() && linkTarget === "both") {
-                        setLinkTarget("image");
-                      }
-                    }}
+                    onChange={(e) => setCtaUrl(e.target.value)}
                     placeholder="https://www.traderscommunity.in/..."
                     className="w-full px-4 py-2.5 text-sm font-medium bg-neutral-50 dark:bg-admin-field border border-border/80 dark:border-admin-field-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   />

@@ -119,31 +119,24 @@ export default function AdminNewsletterHistoryPage() {
     return () => clearInterval(interval);
   }, [hasProcessingCampaign, fetchData, selectedCampaign?._id, selectedCampaign?.status]);
 
-  // Enhanced Click Logs with Batch Assignment & Scalable Filtering
-  const allClickLogsWithBatch = useMemo(() => {
+  // Click Logs with sequential index & scalable filtering
+  const allClickLogs = useMemo(() => {
     if (!selectedCampaign?.clickedSubscribers) return [];
     return selectedCampaign.clickedSubscribers.map((log, index) => ({
       ...log,
-      batchNumber: Math.floor(index / 25) + 1,
+      clickIndex: index + 1,
     }));
   }, [selectedCampaign]);
 
   const filteredClickLogs = useMemo(() => {
     const query = logSearch.trim().toLowerCase();
-    if (!query) return allClickLogsWithBatch;
-    return allClickLogsWithBatch.filter((log) => {
+    if (!query) return allClickLogs;
+    return allClickLogs.filter((log) => {
       const email = log.subscriber?.email?.toLowerCase() || "";
       const name = log.subscriber?.name?.toLowerCase() || "";
-      const batchStr = `batch ${log.batchNumber}`.toLowerCase();
-      const batchNum = `${log.batchNumber}`;
-      return (
-        email.includes(query) ||
-        name.includes(query) ||
-        batchStr.includes(query) ||
-        batchNum === query
-      );
+      return email.includes(query) || name.includes(query);
     });
-  }, [allClickLogsWithBatch, logSearch]);
+  }, [allClickLogs, logSearch]);
 
   const totalLogPages = Math.max(1, Math.ceil(filteredClickLogs.length / logPageSize));
   const paginatedClickLogs = useMemo(() => {
@@ -770,58 +763,68 @@ export default function AdminNewsletterHistoryPage() {
                   <span className="text-xs font-semibold text-foreground">
                     Engagement & Delivery Activity
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface border border-border/70 text-muted-foreground">
-                    {filteredClickLogs.length}
-                  </span>
+                  {hasTrackableLinks(selectedCampaign) && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface border border-border/70 text-muted-foreground">
+                      {filteredClickLogs.length}
+                    </span>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  {/* Search Input */}
-                  <div className="relative flex items-center flex-1 sm:w-48">
-                    <RiSearchLine className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={logSearch}
-                      onChange={(e) => {
-                        setLogSearch(e.target.value);
-                        setLogPage(1);
-                      }}
-                      placeholder="Search email, batch..."
-                      className="pl-8 pr-7 py-1 text-xs bg-surface border border-border/70 rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 w-full"
-                    />
-                    {logSearch && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLogSearch("");
+                {hasTrackableLinks(selectedCampaign) && (
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    {/* Search Input */}
+                    <div className="relative flex items-center flex-1 sm:w-48">
+                      <RiSearchLine className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={logSearch}
+                        onChange={(e) => {
+                          setLogSearch(e.target.value);
                           setLogPage(1);
                         }}
-                        className="absolute right-2 text-muted-foreground hover:text-foreground cursor-pointer"
-                        title="Clear search"
-                      >
-                        <RiCloseLine className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
+                        placeholder="Search email or name..."
+                        className="pl-8 pr-7 py-1 text-xs bg-surface border border-border/70 rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 w-full"
+                      />
+                      {logSearch && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLogSearch("");
+                            setLogPage(1);
+                          }}
+                          className="absolute right-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                          title="Clear search"
+                        >
+                          <RiCloseLine className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
 
-                  {/* Page Size Selector */}
-                  <select
-                    value={logPageSize}
-                    onChange={(e) => {
-                      setLogPageSize(Number(e.target.value));
-                      setLogPage(1);
-                    }}
-                    className="py-1 px-2 text-[11px] font-medium bg-surface border border-border/70 rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
-                    title="Items per page"
-                  >
-                    <option value={5}>5 / page</option>
-                    <option value={10}>10 / page</option>
-                    <option value={25}>25 / page</option>
-                  </select>
-                </div>
+                    {/* Page Size Selector */}
+                    <select
+                      value={logPageSize}
+                      onChange={(e) => {
+                        setLogPageSize(Number(e.target.value));
+                        setLogPage(1);
+                      }}
+                      className="py-1 px-2 text-[11px] font-medium bg-surface border border-border/70 rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+                      title="Items per page"
+                    >
+                      <option value={5}>5 / page</option>
+                      <option value={10}>10 / page</option>
+                      <option value={25}>25 / page</option>
+                    </select>
+                  </div>
+                )}
               </div>
 
-              {filteredClickLogs.length === 0 ? (
+              {!hasTrackableLinks(selectedCampaign) ? (
+                <div className="py-6 px-4 rounded-xl border border-dashed border-border/70 text-center bg-surface/20">
+                  <p className="text-xs text-muted-foreground">
+                    This email does not contain any tracked links, so click engagement is not applicable.
+                  </p>
+                </div>
+              ) : filteredClickLogs.length === 0 ? (
                 <div className="py-6 px-4 rounded-xl border border-dashed border-border/70 text-center bg-surface/20">
                   <p className="text-xs text-muted-foreground">
                     {logSearch.trim()
@@ -835,8 +838,8 @@ export default function AdminNewsletterHistoryPage() {
                     <table className="w-full text-left text-xs min-w-[480px]">
                       <thead className="bg-surface/60 border-b border-border/70 text-muted-foreground">
                         <tr>
-                          <th className="px-3.5 py-2 font-semibold text-[10px] uppercase tracking-wider w-24">
-                            Batch #
+                          <th className="px-3.5 py-2 font-semibold text-[10px] uppercase tracking-wider w-16">
+                            #
                           </th>
                           <th className="px-3.5 py-2 font-semibold text-[10px] uppercase tracking-wider">
                             Recipient
@@ -852,10 +855,10 @@ export default function AdminNewsletterHistoryPage() {
                       <tbody className="divide-y divide-border/50 bg-card/40">
                         {paginatedClickLogs.map((log, i) => (
                           <tr key={i} className="hover:bg-surface/40 transition-colors">
-                            {/* Batch Column */}
+                            {/* Order Column */}
                             <td className="px-3.5 py-2.5 whitespace-nowrap">
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface border border-border/80 text-muted-foreground">
-                                Batch #{log.batchNumber}
+                                #{log.clickIndex}
                               </span>
                             </td>
 
