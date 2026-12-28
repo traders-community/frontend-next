@@ -1,6 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { constructMetadata } from "@/lib/seo/metadata";
 import { FaqAccordion } from "@/components/about/faq-accordion";
 import { FadeIn } from "@/components/motion";
@@ -18,32 +18,35 @@ export default function AboutPage() {
     <div className="w-full min-h-screen py-10 sm:py-16">
       {/* Main Container - Aligned with Sticky Navbar Width */}
       <div className="w-full max-w-4xl lg:max-w-5xl mx-auto px-4 sm:px-6 flex flex-col gap-16 sm:gap-24">
-        
+
         {/* ========================================================================= */}
         {/* HERO / BRAND STORY */}
         {/* ========================================================================= */}
         <FadeIn direction="up" distance={20} duration={0.48}>
           <section aria-labelledby="about-title" className="flex flex-col pt-2">
             <span className="text-xs sm:text-sm font-semibold text-primary uppercase tracking-widest mb-3">
-              About Us
+              LEARN. ADAPT. EXECUTE.
             </span>
 
             <h1
               id="about-title"
-              className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-foreground tracking-tight leading-[1.18] max-w-4xl"
+              className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-foreground tracking-tight text-balance leading-[1.18] max-w-4xl"
             >
-              Enhancing market understanding through data-driven research and education.
+              Making Financial Markets Easier to Understand.
             </h1>
 
             <div className="mt-8 text-base sm:text-lg text-muted-foreground leading-relaxed space-y-5 max-w-4xl">
               <p>
-                <strong className="text-foreground font-semibold">Trader’s Community</strong> is a financial education and market research brand dedicated to helping traders and investors enhance their understanding of the Indian stock market.
+                <strong className="text-foreground font-semibold">Trader’s Community</strong> is an independent financial education platform built for individuals who want to understand financial markets beyond the basics.
               </p>
               <p>
-                We publish free analytical content and reports on companies within the <strong className="text-foreground font-semibold">Nifty 500 index</strong>, along with a premium learning channel focused on derivatives market concepts and strategies.
+                From foundational concepts to company-level financial learning, quarterly business updates, derivatives education and global market developments, we bring structured learning resources together in one place.
+              </p>
+              <p>
+                Our objective is to make financial knowledge easier to access, understand and apply helping learners move beyond scattered information and develop a more informed understanding of the markets.
               </p>
               <p className="text-sm sm:text-base text-foreground/80">
-                Our core philosophy is straightforward: market success comes from deep business understanding, structured risk management, and independent analysis - not from guesswork, emotion, or speculative tips.
+                Less noise. Better understanding. More informed decisions.
               </p>
             </div>
           </section>
@@ -95,10 +98,10 @@ export default function AboutPage() {
                 FAQs
               </span>
               <h2 id="faq-title" className="text-2xl sm:text-3xl font-bold text-foreground">
-                Frequently asked questions.
+                Frequently Asked Questions.
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Common questions about our research, learning resources, and platform.
+                Find answers about our educational resources, learning programs and approach to financial-market information.
               </p>
             </div>
 
@@ -111,33 +114,35 @@ export default function AboutPage() {
         {/* ========================================================================= */}
         <FadeIn direction="up" distance={20} duration={0.48}>
           <section aria-label="Explore research" className="pb-6 sm:pb-12">
-            <div className="p-8 sm:p-10 rounded-3xl border border-border/80 bg-card/75 backdrop-blur-md shadow-lg shadow-black/5 dark:shadow-black/25 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-              <div className="max-w-xl">
-                <h2 className="text-2xl sm:text-3xl font-bold text-foreground leading-tight">
-                  Replace market noise with structured research.
+            <div className="relative overflow-hidden rounded-3xl border border-border/80 bg-card/80 backdrop-blur-md px-5 py-10 sm:px-12 sm:py-14 shadow-lg shadow-black/5 dark:shadow-black/25">
+              {/* Subtle ambient glow */}
+              <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-56 w-96 rounded-full bg-primary/10 blur-3xl" />
+
+              <div className="relative z-10 mx-auto text-center space-y-4">
+                <h2 className="text-2xl sm:text-4xl lg:text-[2rem] font-extrabold text-foreground tracking-tight leading-tight text-balance">
+                  Your Financial Learning Journey Deserves More Than Market Noise.
                 </h2>
-                <p className="mt-2.5 text-sm sm:text-base text-muted-foreground leading-relaxed">
-                  Explore our free analytical reports on Nifty 500 companies, or dive into our derivatives learning channel to build real market clarity.
+
+                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed mx-auto max-w-2xl">
+                  Whether you are beginning with financial-market fundamentals or exploring company performance, derivatives and global economic developments, Trader’s Community brings structured educational resources together to help you keep learning.
                 </p>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
-                <Link
-                  href="/"
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-xs sm:text-sm font-semibold text-black hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98] shadow-md shadow-primary/20 transition-all duration-150 cursor-pointer"
-                >
-                  <RiArticleLine className="h-4 w-4" />
-                  <span>Our Blogs</span>
-                </Link>
+                <p className="text-sm sm:text-base font-medium text-foreground/90 leading-relaxed">
+                  Build your understanding one concept, one company and one market development at a time.
+                </p>
 
-                <Link
-                  href="/explore"
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border bg-surface px-6 text-xs sm:text-sm font-medium text-foreground hover:border-primary/50 hover:text-primary transition-all duration-150 cursor-pointer"
-                >
-                  <RiCompass3Line className="h-4 w-4" />
-                  <span>Explore Learning</span>
-                  <RiArrowRightLine className="h-4 w-4" />
-                </Link>
+                <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+                  <Button href="/" variant="primary" size="md" className="w-full sm:w-auto">
+                    <RiArticleLine className="h-4 w-4" />
+                    <span>Explore Our Blogs</span>
+                  </Button>
+
+                  <Button href="/explore" variant="outline" size="md" className="w-full sm:w-auto">
+                    <RiCompass3Line className="h-4 w-4" />
+                    <span>Explore Learning Programs</span>
+                    <RiArrowRightLine className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
             </div>
           </section>
