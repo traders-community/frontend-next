@@ -116,10 +116,10 @@ export default function AboutPage() {
           <section aria-label="Explore research" className="pb-6 sm:pb-12">
             <div className="relative overflow-hidden rounded-3xl border border-border/80 bg-card/80 backdrop-blur-md px-5 py-10 sm:px-12 sm:py-14 shadow-lg shadow-black/5 dark:shadow-black/25">
               {/* Subtle ambient glow */}
-              <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-56 w-96 rounded-full bg-primary/10 blur-3xl" />
+              <div className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 h-96 w-[40rem] rounded-full bg-primary/10 blur-3xl" />
 
               <div className="relative z-10 mx-auto text-center space-y-4">
-                <h2 className="text-2xl sm:text-4xl lg:text-[2rem] font-extrabold text-foreground tracking-tight leading-tight text-balance">
+                <h2 className="text-2xl sm:text-2xl font-extrabold text-foreground tracking-tight leading-tight text-balance">
                   Your Financial Learning Journey Deserves More Than Market Noise.
                 </h2>
 
@@ -140,7 +140,6 @@ export default function AboutPage() {
                   <Button href="/explore" variant="outline" size="md" className="w-full sm:w-auto">
                     <RiCompass3Line className="h-4 w-4" />
                     <span>Explore Learning Programs</span>
-                    <RiArrowRightLine className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

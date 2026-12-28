@@ -94,7 +94,8 @@
 .dark .bg-primary.text-secondary,
 .dark .bg-primary.text-black,
 .dark .bg-primary > .text-secondary,
-.dark .bg-primary > .text-black {
+.dark .bg-primary > .text-black,
+.dark button.bg-primary {
   color: #080e1e;
 }
 
