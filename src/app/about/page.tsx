@@ -119,15 +119,15 @@ export default function AboutPage() {
               <div className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 h-96 w-[40rem] rounded-full bg-primary/10 blur-3xl" />
 
               <div className="relative z-10 mx-auto text-center space-y-4">
-                <h2 className="text-2xl sm:text-2xl font-extrabold text-foreground tracking-tight leading-tight text-balance">
+                <h2 className="text-2xl sm:text-4xl font-extrabold text-foreground tracking-tight leading-tight text-balance">
                   Your Financial Learning Journey Deserves More Than Market Noise.
                 </h2>
 
-                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed mx-auto max-w-2xl">
+                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed mx-auto max-w-2xl text-pretty">
                   Whether you are beginning with financial-market fundamentals or exploring company performance, derivatives and global economic developments, Trader’s Community brings structured educational resources together to help you keep learning.
                 </p>
 
-                <p className="text-sm sm:text-base font-medium text-foreground/90 leading-relaxed">
+                <p className="text-sm sm:text-base font-medium text-foreground/90 leading-relaxed text-balance">
                   Build your understanding one concept, one company and one market development at a time.
                 </p>
 
