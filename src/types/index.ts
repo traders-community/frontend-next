@@ -588,7 +588,12 @@ export interface OrderReceiptResponse {
   message?: string;
 }
 
-export type DashboardPeriod = "today" | "7d" | "30d" | "90d" | "12m" | "all";
+export type DashboardPeriod = "today" | "7d" | "30d" | "90d" | "12m" | "all" | "custom";
+
+export interface DashboardCustomRange {
+  startDate: string;
+  endDate: string;
+}
 
 export interface DashboardKpiMetric {
   value: number;

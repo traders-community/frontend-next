@@ -28,7 +28,7 @@ export function Footer() {
                 <Link href="/" className="inline-block" aria-label="Traders Community">
                   {/* Light Mode Logo */}
                   <Image
-                    src="/logo_black.png"
+                    src="/logo_color.png"
                     alt="Traders Community Logo"
                     width={170}
                     height={45}
@@ -36,7 +36,7 @@ export function Footer() {
                   />
                   {/* Dark Mode Logo */}
                   <Image
-                    src="/logo.png"
+                    src="/logo_color.png"
                     alt="Traders Community Logo"
                     width={170}
                     height={45}
@@ -45,9 +45,8 @@ export function Footer() {
                 </Link>
 
                 <div className="text-xs sm:text-sm leading-relaxed text-muted-foreground space-y-2.5">
-                  <p className="font-semibold text-foreground">Trader’s Community</p>
                   <p>
-                    Trader’s Community is a financial education and market research brand dedicated to helping traders and investors enhance their understanding of the Indian stock market. We publish free analytical content and reports on companies within the Nifty 500 index, along with a premium learning channel focused on derivatives market concepts and strategies.
+                    Trader's Community is an independent financial education platform offering structured learning resources, quarterly company articles, financial concepts, derivatives education and global market explainers.
                   </p>
                   <p>
                     Disclaimer: Trader’s Community is not registered with SEBI. All content is shared for educational purposes only and should not be considered investment advice.

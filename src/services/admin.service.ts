@@ -6,6 +6,7 @@ import {
   AdminProfile,
   DashboardResponse,
   DashboardPeriod,
+  DashboardCustomRange,
 } from "@/types";
 
 export interface AdminProfileResponse {
@@ -18,10 +19,13 @@ export const adminService = {
   /**
    * Fetches summary dashboard metrics, charts, KPIs and recent orders with period filtering.
    */
-  async getDashboard(period: DashboardPeriod = "30d") {
-    return api.get<DashboardResponse>("/admin/dashboard", {
-      params: { period },
-    });
+  async getDashboard(period: DashboardPeriod = "30d", customRange?: DashboardCustomRange) {
+    const params: Record<string, string> = { period };
+    if (period === "custom" && customRange?.startDate && customRange?.endDate) {
+      params.startDate = customRange.startDate;
+      params.endDate = customRange.endDate;
+    }
+    return api.get<DashboardResponse>("/admin/dashboard", { params });
   },
 
   /**

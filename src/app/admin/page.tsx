@@ -6,7 +6,7 @@ import { useAdminProfile } from "@/hooks/use-admin-profile";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AdminProfileDropdown } from "@/components/admin/admin-profile-dropdown";
 import { FadeIn } from "@/components/motion";
-import { DashboardPeriod, DashboardResponse } from "@/types";
+import { DashboardPeriod, DashboardCustomRange, DashboardResponse } from "@/types";
 import {
   RiMoneyRupeeCircleLine,
   RiGroupLine,
@@ -35,6 +35,8 @@ const getComparisonPeriodLabel = (p: DashboardPeriod) => {
       return "vs previous year";
     case "all":
       return "all time total";
+    case "custom":
+      return "vs previous period";
     default:
       return "vs previous period";
   }
@@ -46,40 +48,61 @@ export default function AdminDashboardPage() {
   const { profileName } = useAdminProfile();
 
   const [period, setPeriod] = useState<DashboardPeriod>(DEFAULT_PERIOD);
+  const [customRange, setCustomRange] = useState<DashboardCustomRange | undefined>(undefined);
   const [dashboardData, setDashboardData] = useState<DashboardResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   // Locks the period filter while a period change is in flight
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   // Single request per load/period change: skeleton always, filter locked on period changes
-  const fetchDashboard = useCallback((selectedPeriod: DashboardPeriod, isPeriodChange = false) => {
-    setIsLoading(true);
-    if (isPeriodChange) setIsRefreshing(true);
+  const fetchDashboard = useCallback(
+    (
+      selectedPeriod: DashboardPeriod,
+      selectedRange?: DashboardCustomRange,
+      isPeriodChange = false
+    ) => {
+      setIsLoading(true);
+      if (isPeriodChange) setIsRefreshing(true);
 
-    adminService
-      .getDashboard(selectedPeriod)
-      .then((res) => {
-        if (res.data?.success) {
-          setDashboardData(res.data);
-        }
-      })
-      .catch((err) => {
-        console.error("[FETCH DASHBOARD ERROR]:", err);
-      })
-      .finally(() => {
-        setIsLoading(false);
-        setIsRefreshing(false);
-      });
-  }, []);
+      adminService
+        .getDashboard(selectedPeriod, selectedRange)
+        .then((res) => {
+          if (res.data?.success) {
+            setDashboardData(res.data);
+          }
+        })
+        .catch((err) => {
+          console.error("[FETCH DASHBOARD ERROR]:", err);
+        })
+        .finally(() => {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        });
+    },
+    []
+  );
 
   useEffect(() => {
     fetchDashboard(DEFAULT_PERIOD);
   }, [fetchDashboard]);
 
-  const handlePeriodChange = (newPeriod: DashboardPeriod) => {
-    if (newPeriod === period) return;
+  const handlePeriodChange = (
+    newPeriod: DashboardPeriod,
+    newCustomRange?: DashboardCustomRange
+  ) => {
+    if (
+      newPeriod === period &&
+      (newPeriod !== "custom" ||
+        (newCustomRange?.startDate === customRange?.startDate &&
+          newCustomRange?.endDate === customRange?.endDate))
+    ) {
+      return;
+    }
     setPeriod(newPeriod);
-    fetchDashboard(newPeriod, true);
+    if (newPeriod === "custom" && newCustomRange) {
+      setCustomRange(newCustomRange);
+    }
+    fetchDashboard(newPeriod, newCustomRange, true);
   };
 
   const firstName = profileName.trim() ? profileName.trim().split(" ")[0] : "";
@@ -105,6 +128,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <DashboardTimeFilter
               value={period}
+              customRange={customRange}
               onChange={handlePeriodChange}
               disabled={isRefreshing}
             />
@@ -161,7 +185,11 @@ export default function AdminDashboardPage() {
         <FadeIn delay={0.22} distance={16} duration={0.42}>
           <DashboardChartCard
             title="Revenue Trend"
-            subtitle={`Daily/monthly earnings performance (${period.toUpperCase()})`}
+            subtitle={
+              period === "custom" && customRange
+                ? `Earnings performance (${customRange.startDate} to ${customRange.endDate})`
+                : `Daily/monthly earnings performance (${period.toUpperCase()})`
+            }
             isLoading={isLoading}
           >
             <RevenueTrendChart data={dashboardData?.charts?.revenueTrend ?? []} />
