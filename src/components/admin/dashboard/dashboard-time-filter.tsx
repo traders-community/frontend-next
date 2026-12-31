@@ -48,11 +48,15 @@ export function DashboardTimeFilter({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
 
-  const todayStr = toInputDate(new Date());
-  const defaultStartStr = toInputDate(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000));
+  const [todayStr] = useState(() => toInputDate(new Date()));
+  const [defaultStartStr] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return toInputDate(d);
+  });
 
-  const [draftStart, setDraftStart] = useState(customRange?.startDate || defaultStartStr);
-  const [draftEnd, setDraftEnd] = useState(customRange?.endDate || todayStr);
+  const [draftStart, setDraftStart] = useState(() => customRange?.startDate || defaultStartStr);
+  const [draftEnd, setDraftEnd] = useState(() => customRange?.endDate || todayStr);
   const [rangeError, setRangeError] = useState("");
 
   const containerRef = useRef<HTMLDivElement>(null);

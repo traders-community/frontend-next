@@ -46,7 +46,7 @@ export function Footer() {
 
                 <div className="text-xs sm:text-sm leading-relaxed text-muted-foreground space-y-2.5">
                   <p>
-                    Trader's Community is an independent financial education platform offering structured learning resources, quarterly company articles, financial concepts, derivatives education and global market explainers.
+                    Trader&rsquo;s Community is an independent financial education platform offering structured learning resources, quarterly company articles, financial concepts, derivatives education and global market explainers.
                   </p>
                   <p>
                     Disclaimer: Trader’s Community is not registered with SEBI. All content is shared for educational purposes only and should not be considered investment advice.
