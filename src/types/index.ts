@@ -460,6 +460,10 @@ export interface Order {
   startDate?: string;
   expiryDate?: string;
 
+  // Receipt PDF
+  receiptPdfUrl?: string;
+  receiptPdfGeneratedAt?: string;
+
   // Audit & Notes
   adminNotes?: string;
   ipAddress?: string;
@@ -569,6 +573,7 @@ export interface OrderReceipt {
   email: string;
   phoneNumber: string;
   isEmailVerified: boolean;
+  paymentGateway?: string;
   paymentStatus: PaymentStatus;
   subscriptionStatus: SubscriptionStatus;
   paidAt?: string;
@@ -579,6 +584,8 @@ export interface OrderReceipt {
   telegramInviteLinkExpiry?: string;
   telegramJoinedAt?: string;
   telegramUsername?: string;
+  receiptPdfUrl?: string;
+  receiptPdfGeneratedAt?: string;
   createdAt: string;
 }
 

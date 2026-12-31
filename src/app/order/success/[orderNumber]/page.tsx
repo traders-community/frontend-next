@@ -1,6 +1,5 @@
 import React from "react";
 import { Metadata } from "next";
-import Link from "next/link";
 import { orderService } from "@/services/order.service";
 import { constructMetadata } from "@/lib/seo/metadata";
 import { OrderSuccessView } from "@/components/order/order-success-view";
@@ -51,17 +50,13 @@ export default async function OrderSuccessPage({
           We could not locate an order matching reference{" "}
           <strong className="text-foreground font-mono">{orderNumber}</strong>. If you recently completed a payment, please allow a few moments or contact support.
         </p>
-        <div className="pt-2 flex gap-3">
-          <Link href="/courses">
-            <Button variant="primary" size="md">
-              Return to Courses
-            </Button>
-          </Link>
-          <Link href="/">
-            <Button variant="outline" size="md">
-              Home
-            </Button>
-          </Link>
+        <div className="pt-2 flex flex-wrap justify-center gap-3">
+          <Button href="/courses" variant="primary" size="md">
+            Return to Courses
+          </Button>
+          <Button href="/" variant="outline" size="md">
+            Home
+          </Button>
         </div>
       </div>
     );

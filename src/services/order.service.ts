@@ -133,6 +133,18 @@ export const orderService = {
       receipt?: Order;
       message?: string;
     }>(`/orders/receipt/${encodeURIComponent(orderNumber)}`),
+
+  /**
+   * Public: Generate fresh receipt PDF from EJS template, upload to ImageKit, and return URL
+   */
+  generateReceiptPdf: (orderNumber: string) =>
+    api.post<{
+      success: boolean;
+      pdfUrl?: string;
+      fileName?: string;
+      generatedAt?: string;
+      message?: string;
+    }>(`/orders/receipt/${encodeURIComponent(orderNumber)}/pdf`, {}),
 };
 
 
