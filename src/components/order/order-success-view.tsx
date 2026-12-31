@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import confetti from "canvas-confetti";
 import { motion } from "motion/react";
 import {
@@ -8,8 +8,6 @@ import {
   RiTelegramLine,
   RiFileCopyLine,
   RiCheckDoubleLine,
-  RiFilePdf2Line,
-  RiExternalLinkLine,
   RiDownload2Line,
   RiShieldCheckLine,
   RiTimeLine,
@@ -31,6 +29,7 @@ import { formatDate, cn } from "@/lib/utils";
 
 interface OrderSuccessViewProps {
   order: Order;
+  receiptToken?: string;
 }
 
 const formatDuration = (value: number, unit: string) => {
@@ -44,23 +43,16 @@ const formatInr = (amount: number) =>
     maximumFractionDigits: 2,
   })}`;
 
-const buildImageKitDownloadUrl = (url: string) => {
-  try {
-    const parsed = new URL(url);
-    parsed.searchParams.set("ik-attachment", "true");
-    return parsed.toString();
-  } catch {
-    return url;
-  }
-};
-
-export function OrderSuccessView({ order }: OrderSuccessViewProps) {
+export function OrderSuccessView({ order, receiptToken }: OrderSuccessViewProps) {
   const [copied, setCopied] = useState(false);
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [pdfUrl, setPdfUrl] = useState<string>(order.receiptPdfUrl || "");
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [inviteLink, setInviteLink] = useState(order.telegramInviteLink || "");
+  const [inviteExpiry, setInviteExpiry] = useState(order.telegramInviteLinkExpiry);
+  const ensuredOnceRef = useRef(false);
 
   const isPaid = order.paymentStatus === "PAID";
   const isActive = order.subscriptionStatus === "ACTIVE";
+  const hasJoinedTelegram = Boolean(order.telegramJoinedAt);
   const actualPrice = Number(order.actualPrice) || 0;
   const amountPaid = Number(order.amount) || 0;
   const hasDiscount = actualPrice > amountPaid;
@@ -81,7 +73,6 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
     const end = Date.now() + duration;
     let rafId = 0;
 
-    // Crisp opening burst from both bottom corners
     confetti({
       particleCount: 45,
       angle: 60,
@@ -132,10 +123,29 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
     };
   }, [isPaid]);
 
+  // Self-heal missing Telegram invite link via POST (never mutates inside GET)
+  useEffect(() => {
+    if (ensuredOnceRef.current) return;
+    if (!isActive || hasJoinedTelegram || inviteLink) return;
+    ensuredOnceRef.current = true;
+
+    orderService
+      .ensureInviteLink(order.orderNumber, receiptToken)
+      .then((res) => {
+        if (res.data?.success && res.data.telegramInviteLink) {
+          setInviteLink(res.data.telegramInviteLink);
+          setInviteExpiry(res.data.telegramInviteLinkExpiry);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: buyer still gets the invite link via confirmation email
+      });
+  }, [isActive, hasJoinedTelegram, inviteLink, order.orderNumber, receiptToken]);
+
   const handleCopyLink = async () => {
-    if (!order.telegramInviteLink) return;
+    if (!inviteLink) return;
     try {
-      await navigator.clipboard.writeText(order.telegramInviteLink);
+      await navigator.clipboard.writeText(inviteLink);
       setCopied(true);
       toast.success("Telegram invite link copied to clipboard!");
       setTimeout(() => setCopied(false), 3000);
@@ -144,36 +154,32 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
     }
   };
 
-  const triggerDownload = (url: string, fileName: string) => {
-    const link = document.createElement("a");
-    link.href = buildImageKitDownloadUrl(url);
-    link.download = fileName;
-    link.rel = "noopener noreferrer";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  };
-
-  const handleGenerateAndDownloadPdf = async () => {
-    if (isGeneratingPdf) return;
+  // Single smart button: generates & uploads private PDF if missing, else returns signed URL and downloads directly
+  const handleDownloadReceipt = async () => {
+    if (isDownloadingPdf) return;
     try {
-      setIsGeneratingPdf(true);
-      const res = await orderService.generateReceiptPdf(order.orderNumber);
-      const generatedUrl = res.data?.pdfUrl;
+      setIsDownloadingPdf(true);
+      const res = await orderService.generateReceiptPdf(order.orderNumber, receiptToken);
+      const signedUrl = res.data?.pdfUrl;
       const fileName = res.data?.fileName || `receipt-${order.orderNumber}.pdf`;
 
-      if (res.data?.success && generatedUrl) {
-        setPdfUrl(generatedUrl);
-        triggerDownload(generatedUrl, fileName);
-        toast.success("PDF receipt generated! Download started.");
+      if (res.data?.success && signedUrl) {
+        const link = document.createElement("a");
+        link.href = signedUrl;
+        link.download = fileName;
+        link.rel = "noopener noreferrer";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        toast.success("Receipt download started.");
       } else {
-        toast.error(res.data?.message || "Could not generate receipt PDF. Please try again.");
+        toast.error(res.data?.message || "Could not download receipt. Please try again.");
       }
     } catch (error: unknown) {
       const err = error as { message?: string };
-      toast.error(err.message || "Failed to generate receipt PDF.");
+      toast.error(err.message || "Failed to download receipt.");
     } finally {
-      setIsGeneratingPdf(false);
+      setIsDownloadingPdf(false);
     }
   };
 
@@ -205,19 +211,17 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
   ];
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background py-10 sm:py-16 px-4 sm:px-6">
-      {/* Subtle Ambient Background Auras */}
+    <div className="relative min-h-screen overflow-hidden bg-background py-8 sm:py-16 px-4 sm:px-6">
       <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-80 w-[40rem] max-w-full rounded-full bg-primary/10 blur-3xl" />
 
       <div className="relative z-10 max-w-4xl mx-auto space-y-6 sm:space-y-8">
-        {/* Hero Celebration Banner (Properly Centered Vertical Hierarchy) */}
+        {/* Hero Celebration Banner */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45 }}
           className="flex flex-col items-center text-center pt-2 pb-1"
         >
-          {/* Animated Checkmark Emblem */}
           <motion.div
             initial={{ scale: 0.7, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -230,12 +234,11 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
             </div>
           </motion.div>
 
-          {/* Order Confirmed Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 mb-3">
+          <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 mb-3 max-w-full">
             <RiSparklingLine className="h-3.5 w-3.5 shrink-0" />
             <span>Order Confirmed</span>
             <span className="opacity-40">&bull;</span>
-            <span className="font-mono tracking-tight">#{order.orderNumber}</span>
+            <span className="font-mono tracking-tight break-all">#{order.orderNumber}</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-extrabold text-foreground font-heading tracking-tight leading-tight">
@@ -248,7 +251,6 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
             <span className="font-semibold text-foreground">{order.productTitle}</span> is now active.
           </p>
 
-          {/* Compact Trust Strip */}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-[11px] font-medium text-muted-foreground">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-card border border-border/80">
               <RiShieldCheckLine className="h-3.5 w-3.5 text-primary" />
@@ -285,13 +287,15 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
                   Join the Private Telegram VIP Channel
                 </h2>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  Use your private, single-use invite link below to enter immediately.
+                  {hasJoinedTelegram
+                    ? "Your Telegram membership has already been verified and linked to this order."
+                    : "Use your private, single-use invite link below to enter immediately."}
                 </p>
               </div>
 
-              {order.telegramInviteLink && (
+              {!hasJoinedTelegram && inviteLink && (
                 <Button
-                  href={order.telegramInviteLink}
+                  href={inviteLink}
                   target="_blank"
                   variant="primary"
                   size="lg"
@@ -303,12 +307,18 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
               )}
             </div>
 
-            {/* Invite Link Box */}
-            {order.telegramInviteLink ? (
+            {hasJoinedTelegram ? (
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 flex items-center gap-2.5">
+                <RiCheckDoubleLine className="h-5 w-5 shrink-0" />
+                <span>
+                  Joined Telegram Channel{order.telegramUsername ? ` as ${order.telegramUsername}` : ""}. For security, the single-use invite link is now hidden.
+                </span>
+              </div>
+            ) : inviteLink ? (
               <div className="space-y-2">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-background/80 border border-border/90 backdrop-blur-sm">
                   <div className="flex-1 min-w-0 font-mono text-xs sm:text-[13px] text-foreground truncate px-2 py-1 select-all">
-                    {order.telegramInviteLink}
+                    {inviteLink}
                   </div>
                   <Button
                     type="button"
@@ -331,12 +341,10 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
                   </Button>
                 </div>
 
-                {order.telegramInviteLinkExpiry && (
+                {inviteExpiry && (
                   <p className="text-[11px] text-muted-foreground px-1">
                     Single-use private link &bull; Expires on{" "}
-                    <span className="font-medium text-foreground">
-                      {formatDate(order.telegramInviteLinkExpiry)}
-                    </span>
+                    <span className="font-medium text-foreground">{formatDate(inviteExpiry)}</span>
                   </p>
                 )}
               </div>
@@ -384,7 +392,7 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
           transition={{ duration: 0.45, delay: 0.18 }}
           className="rounded-3xl border border-border/80 bg-card shadow-lg shadow-black/5 dark:shadow-black/25 overflow-hidden"
         >
-          {/* Card Header with PDF Actions */}
+          {/* Card Header with Single Smart Download Receipt Button */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-5 sm:px-8 sm:py-6 border-b border-border/80 bg-surface/30">
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-foreground font-heading">
@@ -395,47 +403,28 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {pdfUrl && (
-                <Button
-                  href={pdfUrl}
-                  target="_blank"
-                  variant="outline"
-                  size="sm"
-                  className="text-xs"
-                >
-                  <RiExternalLinkLine className="h-3.5 w-3.5" />
-                  <span>Preview PDF</span>
-                </Button>
-              )}
-
-              {isPaid && (
-                <Button
-                  type="button"
-                  variant={pdfUrl ? "secondary" : "outline"}
-                  size="sm"
-                  onClick={handleGenerateAndDownloadPdf}
-                  disabled={isGeneratingPdf}
-                  className="text-xs"
-                >
-                  {isGeneratingPdf ? (
-                    <>
-                      <RiLoader4Line className="h-4 w-4 animate-spin" />
-                      <span>Generating PDF...</span>
-                    </>
-                  ) : (
-                    <>
-                      {pdfUrl ? (
-                        <RiDownload2Line className="h-4 w-4" />
-                      ) : (
-                        <RiFilePdf2Line className="h-4 w-4 text-primary" />
-                      )}
-                      <span>{pdfUrl ? "Regenerate PDF" : "Download Receipt PDF"}</span>
-                    </>
-                  )}
-                </Button>
-              )}
-            </div>
+            {isPaid && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadReceipt}
+                disabled={isDownloadingPdf}
+                className="w-full sm:w-auto text-xs shrink-0"
+              >
+                {isDownloadingPdf ? (
+                  <>
+                    <RiLoader4Line className="h-4 w-4 animate-spin" />
+                    <span>Preparing PDF...</span>
+                  </>
+                ) : (
+                  <>
+                    <RiDownload2Line className="h-4 w-4 text-primary" />
+                    <span>Download Receipt</span>
+                  </>
+                )}
+              </Button>
+            )}
           </div>
 
           <div className="p-5 sm:p-8 space-y-6">
@@ -549,7 +538,6 @@ export function OrderSuccessView({ order }: OrderSuccessViewProps) {
               </div>
             </div>
 
-            {/* Dashed Receipt Divider */}
             <div className="border-t border-dashed border-border/90" />
 
             {/* Customer & Payment Details */}

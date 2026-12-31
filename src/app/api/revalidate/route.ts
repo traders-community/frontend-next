@@ -66,9 +66,7 @@ const normalizeTags = (body: RevalidateBody): string[] => {
  * (see backend/utils/revalidate.js). Requires the shared REVALIDATION_TOKEN.
  */
 export async function POST(request: NextRequest) {
-  // Prefer the server-only name; fall back to NEXT_PUBLIC_* so existing local envs keep working
-  const expectedSecret =
-    process.env.REVALIDATION_TOKEN || process.env.NEXT_PUBLIC_REVALIDATION_TOKEN;
+  const expectedSecret = process.env.REVALIDATION_TOKEN;
   if (!expectedSecret) {
     return NextResponse.json(
       { success: false, message: "Revalidation is not configured on this deployment." },

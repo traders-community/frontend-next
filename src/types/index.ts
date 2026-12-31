@@ -214,6 +214,7 @@ export interface LoginCredentials {
 export interface AuthResponse {
   success: boolean;
   token?: string;
+  refreshToken?: string;
   message?: string;
 }
 
@@ -461,6 +462,7 @@ export interface Order {
   expiryDate?: string;
 
   // Receipt PDF
+  hasReceiptPdf?: boolean;
   receiptPdfUrl?: string;
   receiptPdfGeneratedAt?: string;
 
@@ -545,6 +547,7 @@ export interface VerifyRazorpayPaymentResponse {
   success: boolean;
   message: string;
   orderNumber: string;
+  receiptToken?: string;
   inviteLink?: string;
   startDate?: string;
   expiryDate?: string;
@@ -584,6 +587,7 @@ export interface OrderReceipt {
   telegramInviteLinkExpiry?: string;
   telegramJoinedAt?: string;
   telegramUsername?: string;
+  hasReceiptPdf?: boolean;
   receiptPdfUrl?: string;
   receiptPdfGeneratedAt?: string;
   createdAt: string;

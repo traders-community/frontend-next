@@ -3,10 +3,12 @@ import { Metadata } from "next";
 import { orderService } from "@/services/order.service";
 import { constructMetadata } from "@/lib/seo/metadata";
 import { OrderSuccessView } from "@/components/order/order-success-view";
+import { ReceiptAccessGate } from "@/components/order/receipt-access-gate";
 import { Button } from "@/components/ui/button";
 
 interface OrderSuccessPageProps {
   params: Promise<{ orderNumber: string }>;
+  searchParams: Promise<{ token?: string }>;
 }
 
 export const revalidate = 0; // Fresh receipt load
@@ -24,17 +26,27 @@ export async function generateMetadata({
 
 export default async function OrderSuccessPage({
   params,
+  searchParams,
 }: OrderSuccessPageProps) {
   const { orderNumber } = await params;
+  const { token } = await searchParams;
+  const cleanToken = typeof token === "string" ? token.trim() : "";
 
   let order = null;
+  let status = 404;
+
   try {
-    const res = await orderService.getPublicOrderReceipt(orderNumber);
+    const res = await orderService.getPublicOrderReceipt(orderNumber, cleanToken || undefined);
+    status = res.status;
     if (res.data?.success && res.data.receipt) {
       order = res.data.receipt;
     }
   } catch (error) {
     console.error("[ORDER RECEIPT PAGE ERROR]", error);
+  }
+
+  if (status === 403) {
+    return <ReceiptAccessGate orderNumber={orderNumber} />;
   }
 
   if (!order) {
@@ -48,7 +60,8 @@ export default async function OrderSuccessPage({
         </h1>
         <p className="text-sm text-muted-foreground max-w-md">
           We could not locate an order matching reference{" "}
-          <strong className="text-foreground font-mono">{orderNumber}</strong>. If you recently completed a payment, please allow a few moments or contact support.
+          <strong className="text-foreground font-mono break-all">{orderNumber}</strong>. If you
+          recently completed a payment, please allow a few moments or contact support.
         </p>
         <div className="pt-2 flex flex-wrap justify-center gap-3">
           <Button href="/courses" variant="primary" size="md">
@@ -62,5 +75,5 @@ export default async function OrderSuccessPage({
     );
   }
 
-  return <OrderSuccessView order={order} />;
+  return <OrderSuccessView order={order} receiptToken={cleanToken || undefined} />;
 }

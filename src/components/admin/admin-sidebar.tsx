@@ -214,8 +214,8 @@ export function AdminSidebar() {
     }
   }, [mobileOpen]);
 
-  const handleLogout = () => {
-    authService.removeToken();
+  const handleLogout = async () => {
+    await authService.logout();
     router.replace("/admin/login");
   };
 

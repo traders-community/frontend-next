@@ -61,7 +61,7 @@ export default function AdminLoginPage() {
       });
 
       if (res.success && res.data?.token) {
-        authService.setToken(res.data.token);
+        authService.setToken(res.data.token, res.data.refreshToken);
         storeAdminEmail(email.trim());
         const destination = getRedirectUrl();
         toast.success(

@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "react-toastify";
 import { modalBackdropVariants, modalCardVariants } from "@/lib/motion";
 import { loadRazorpayScript } from "@/lib/razorpay";
+import { cn } from "@/lib/utils";
 
 interface ProductQuickCheckoutModalProps {
   isOpen: boolean;
@@ -57,11 +58,14 @@ export function ProductQuickCheckoutModal({
   // Payment Processing State
   const [processingPayment, setProcessingPayment] = useState(false);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [redirectingToSuccess, setRedirectingToSuccess] = useState(false);
+
+  const isLocked = processingPayment || verifyingPayment || redirectingToSuccess;
 
   // Close modal on Escape key press & lock body scroll
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !processingPayment && !verifyingPayment) {
+      if (e.key === "Escape" && !isLocked) {
         onClose();
       }
     };
@@ -73,7 +77,7 @@ export function ProductQuickCheckoutModal({
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "unset";
     };
-  }, [isOpen, onClose, processingPayment, verifyingPayment]);
+  }, [isOpen, onClose, isLocked]);
 
   // Resend Countdown Timer
   useEffect(() => {
@@ -228,6 +232,7 @@ export function ProductQuickCheckoutModal({
             },
           },
           handler: async (response: RazorpaySuccessResponse) => {
+            let navigated = false;
             try {
               setVerifyingPayment(true);
               const verifyRes = await orderService.verifyRazorpayPayment({
@@ -238,9 +243,15 @@ export function ProductQuickCheckoutModal({
               });
 
               if (verifyRes.data?.success) {
-                toast.success("Payment verified! Directing to access portal...");
-                onClose();
-                router.push(`/order/success/${orderData.orderNumber}`);
+                navigated = true;
+                setRedirectingToSuccess(true);
+                const receiptToken = verifyRes.data.receiptToken;
+                const successUrl = `/order/success/${encodeURIComponent(orderData.orderNumber)}${
+                  receiptToken ? `?token=${encodeURIComponent(receiptToken)}` : ""
+                }`;
+                // Keep full transition overlay mounted until Next.js finishes navigating
+                // so the checkout form & product page never flash behind the modal.
+                router.replace(successUrl);
               } else {
                 toast.error(verifyRes.data?.message || "Payment verification failed.");
               }
@@ -248,8 +259,10 @@ export function ProductQuickCheckoutModal({
               const error = err as { message?: string };
               toast.error(error.message || "Payment verification error.");
             } finally {
-              setVerifyingPayment(false);
-              setProcessingPayment(false);
+              if (!navigated) {
+                setVerifyingPayment(false);
+                setProcessingPayment(false);
+              }
             }
           },
         };
@@ -281,9 +294,13 @@ export function ProductQuickCheckoutModal({
         });
 
         if (verifyRes.data?.success) {
-          toast.success("Test order activated! Redirecting to confirmation page...");
-          onClose();
-          router.push(`/order/success/${orderData.orderNumber}`);
+          setRedirectingToSuccess(true);
+          const receiptToken = verifyRes.data.receiptToken;
+          const successUrl = `/order/success/${encodeURIComponent(orderData.orderNumber)}${
+            receiptToken ? `?token=${encodeURIComponent(receiptToken)}` : ""
+          }`;
+          router.replace(successUrl);
+          return;
         } else {
           toast.error(verifyRes.data?.message || "Test order processing failed.");
         }
@@ -316,10 +333,29 @@ export function ProductQuickCheckoutModal({
             animate="animate"
             exit="exit"
             onClick={() => {
-              if (!processingPayment && !verifyingPayment) onClose();
+              if (!isLocked) onClose();
             }}
-            className="fixed inset-0 bg-black/75 backdrop-blur-md cursor-pointer"
+            className="fixed inset-0 bg-black/80 backdrop-blur-md cursor-pointer"
           />
+
+          {/* Seamless Full-Screen Transition Overlay After Payment Succeeds */}
+          {redirectingToSuccess && (
+            <div className="fixed inset-0 z-[10002] flex flex-col items-center justify-center bg-background px-6 text-center">
+              <div className="relative mb-5 flex items-center justify-center">
+                <div className="absolute h-24 w-24 rounded-full bg-emerald-500/20 blur-xl" />
+                <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500">
+                  <RiCheckLine className="h-8 w-8" />
+                </div>
+              </div>
+              <h2 className="text-2xl font-extrabold text-foreground font-heading">
+                Payment Verified!
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground max-w-sm">
+                Preparing your private Telegram access &amp; official receipt...
+              </p>
+              <div className="mt-6 h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+            </div>
+          )}
 
           {/* Modal Container */}
           <motion.div
@@ -327,7 +363,10 @@ export function ProductQuickCheckoutModal({
             initial="initial"
             animate="animate"
             exit="exit"
-            className="relative w-full max-w-lg bg-card border border-border/80 rounded-3xl shadow-2xl p-6 sm:p-8 z-10 my-auto overflow-hidden"
+            className={cn(
+              "relative w-full max-w-lg bg-card border border-border/80 rounded-3xl shadow-2xl p-5 sm:p-8 z-10 my-auto max-h-[92dvh] overflow-y-auto overflow-x-hidden",
+              redirectingToSuccess && "opacity-0 pointer-events-none"
+            )}
           >
             {/* Ambient Background Glow */}
             <div className="absolute top-0 right-0 -mt-8 -mr-8 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
@@ -335,8 +374,8 @@ export function ProductQuickCheckoutModal({
             {/* Close Button */}
             <button
               onClick={onClose}
-              disabled={processingPayment || verifyingPayment}
-              className="absolute top-5 right-5 p-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-surface border border-transparent hover:border-border transition-colors cursor-pointer disabled:opacity-50"
+              disabled={isLocked}
+              className="absolute top-4 right-4 sm:top-5 sm:right-5 p-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-surface border border-transparent hover:border-border transition-colors cursor-pointer disabled:opacity-50"
               aria-label="Close modal"
             >
               <RiCloseLine className="h-5 w-5" />
@@ -372,7 +411,7 @@ export function ProductQuickCheckoutModal({
                   <h3 className="text-sm font-bold text-foreground truncate">
                     {product.title}
                   </h3>
-                  <div className="flex items-center gap-2 mt-1">
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
                     <span className="text-xs px-2 py-0.5 rounded-md bg-muted text-foreground/80 font-medium">
                       {selectedVariation.title}
                     </span>

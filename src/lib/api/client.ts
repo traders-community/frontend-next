@@ -59,13 +59,67 @@ function resolveUrl(endpoint: string, queryString: string): string {
   return `${baseUrl}${cleanEndpoint}${queryString}`;
 }
 
+const AUTH_SKIP_REFRESH_PATHS = ["/admin/login", "/admin/refresh", "/admin/logout"];
+let refreshPromise: Promise<string | null> | null = null;
+
+function syncCookiesOnClient(token: string | null) {
+  if (typeof document === "undefined") return;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  const attrs = `path=/; SameSite=Lax${secure}`;
+  for (const name of ["admin_token", "token"]) {
+    if (token) {
+      document.cookie = `${name}=${encodeURIComponent(token)}; ${attrs}; max-age=604800`;
+    } else {
+      document.cookie = `${name}=; ${attrs}; max-age=0`;
+    }
+  }
+}
+
+async function tryRefreshAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const refreshToken = localStorage.getItem("refreshToken");
+      if (!refreshToken) return null;
+
+      const refreshUrl = resolveUrl("/admin/refresh", "");
+      const res = await fetch(refreshUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+        cache: "no-store",
+      });
+
+      if (!res.ok) return null;
+      const payload = await res.json().catch(() => ({}));
+      if (!payload?.success || !payload?.token) return null;
+
+      localStorage.setItem("token", payload.token);
+      if (payload.refreshToken) {
+        localStorage.setItem("refreshToken", payload.refreshToken);
+      }
+      syncCookiesOnClient(payload.token);
+      return payload.token as string;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
 /**
  * Centralized Fetch Wrapper with Request & Response Interceptors.
  * Compatible with Next.js SSR / ISR and Client Components.
  */
 async function apiRequest<T = unknown>(
   endpoint: string,
-  options: RequestOptions = {}
+  options: RequestOptions = {},
+  hasRetried = false
 ): Promise<ApiClientResponse<T>> {
   const { params, revalidate, tags, headers, ...rest } = options;
   const queryString = buildQueryString(params);
@@ -129,10 +183,30 @@ async function apiRequest<T = unknown>(
     const res = await fetch(url, fetchConfig);
     const data = await res.json().catch(() => ({}));
 
-    // 401 Session Expiry Interceptor
-    if (res.status === 401 && typeof window !== "undefined") {
+    // 401 Session Expiry Interceptor with automatic refresh token rotation
+    const skipRefresh = AUTH_SKIP_REFRESH_PATHS.some((p) => endpoint.includes(p));
+    if (res.status === 401 && typeof window !== "undefined" && !skipRefresh) {
+      if (!hasRetried) {
+        const newAccessToken = await tryRefreshAccessToken();
+        if (newAccessToken) {
+          return apiRequest<T>(
+            endpoint,
+            {
+              ...options,
+              headers: {
+                ...((options.headers as Record<string, string>) || {}),
+                Authorization: `Bearer ${newAccessToken}`,
+              },
+            },
+            true
+          );
+        }
+      }
+
       try {
         localStorage.removeItem("token");
+        localStorage.removeItem("refreshToken");
+        syncCookiesOnClient(null);
         if (!window.location.pathname.includes("/login")) {
           import("react-toastify").then(({ toast }) => {
             toast.error("Session expired. Please log in again.", {
@@ -140,7 +214,7 @@ async function apiRequest<T = unknown>(
             });
           });
           setTimeout(() => {
-            window.location.href = "/login";
+            window.location.href = "/admin/login";
           }, 600);
         }
       } catch {

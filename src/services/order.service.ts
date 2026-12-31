@@ -119,32 +119,57 @@ export const orderService = {
       success: boolean;
       message: string;
       orderNumber: string;
+      receiptToken?: string;
       inviteLink?: string;
       startDate?: string;
       expiryDate?: string;
     }>("/orders/razorpay/verify-payment", data),
 
   /**
-   * Public: Get Order Receipt by Order Number
+   * Public (token-protected) / Admin: Get Order Receipt by Order Number (pure read-only)
    */
-  getPublicOrderReceipt: (orderNumber: string) =>
+  getPublicOrderReceipt: (orderNumber: string, token?: string) =>
     api.get<{
       success: boolean;
       receipt?: Order;
       message?: string;
-    }>(`/orders/receipt/${encodeURIComponent(orderNumber)}`),
+    }>(`/orders/receipt/${encodeURIComponent(orderNumber)}`, {
+      params: token ? { token } : undefined,
+      revalidate: 0,
+    }),
 
   /**
-   * Public: Generate fresh receipt PDF from EJS template, upload to ImageKit, and return URL
+   * Public (token-protected) / Admin: Self-heal Telegram invite link via POST (never mutates on GET)
    */
-  generateReceiptPdf: (orderNumber: string) =>
+  ensureInviteLink: (orderNumber: string, token?: string) =>
+    api.post<{
+      success: boolean;
+      telegramInviteLink?: string;
+      telegramInviteLinkExpiry?: string;
+      message?: string;
+    }>(`/orders/receipt/${encodeURIComponent(orderNumber)}/ensure-link`, token ? { token } : {}),
+
+  /**
+   * Public: Email the private receipt access link to the buyer if email matches the order
+   */
+  sendReceiptLink: (orderNumber: string, email: string) =>
+    api.post<{
+      success: boolean;
+      message: string;
+    }>(`/orders/receipt/${encodeURIComponent(orderNumber)}/send-link`, { email }),
+
+  /**
+   * Public (token-protected) / Admin: Generate (if missing) or return signed download URL for receipt PDF
+   */
+  generateReceiptPdf: (orderNumber: string, token?: string) =>
     api.post<{
       success: boolean;
       pdfUrl?: string;
       fileName?: string;
       generatedAt?: string;
+      reused?: boolean;
       message?: string;
-    }>(`/orders/receipt/${encodeURIComponent(orderNumber)}/pdf`, {}),
+    }>(`/orders/receipt/${encodeURIComponent(orderNumber)}/pdf`, token ? { token } : {}),
 };
 
 
