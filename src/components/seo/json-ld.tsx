@@ -22,17 +22,23 @@ export function JsonLd({ data }: JsonLdProps) {
 export function OrganizationJsonLd() {
   const schema = {
     "@context": "https://schema.org",
-    "@type": "EducationalOrganization",
+    "@type": ["Organization", "EducationalOrganization"],
     name: siteConfig.name,
     url: siteConfig.url,
     logo: `${siteConfig.url}/logo.png`,
     description: siteConfig.description,
     email: siteConfig.email,
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: siteConfig.email,
+      availableLanguage: ["English", "Hindi"],
+    },
     sameAs: [
       siteConfig.socialLinks.instagram,
       siteConfig.socialLinks.telegram,
       siteConfig.socialLinks.whatsapp,
-    ],
+    ].filter(Boolean),
   };
 
   return <JsonLd data={schema} />;
