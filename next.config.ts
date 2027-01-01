@@ -26,6 +26,16 @@ const nextConfig: NextConfig = {
     "localhost:3000",
     "localhost:3001",
   ],
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.frontend.traderscommunity.in" }],
+        destination: "https://frontend.traderscommunity.in/:path*",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
